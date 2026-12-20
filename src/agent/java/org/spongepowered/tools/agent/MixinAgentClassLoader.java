@@ -46,6 +46,10 @@ import org.spongepowered.asm.util.Constants;
  */
 class MixinAgentClassLoader extends ClassLoader {
 
+    /**
+     * Composite key pairing a container scope with a target class name.
+     * Kept separate from {@code ScopeKey} because the agent source set targets Java 6.
+     */
     static final class TargetKey {
         final Object scope;
         final String name;
@@ -77,6 +81,9 @@ class MixinAgentClassLoader extends ClassLoader {
         }
     }
 
+    /**
+     * Stored original bytecode entry for a target class in a specific scope.
+     */
     static final class TargetEntry {
         final Object scope;
         final String name;
@@ -134,6 +141,13 @@ class MixinAgentClassLoader extends ClassLoader {
         this.addTargetClass(null, name, classNode);
     }
 
+    /**
+     * Registers the original bytecode for a target class in the specified scope.
+     *
+     * @param scope Container scope handle, or {@code null} for unscoped
+     * @param name Name of the target class
+     * @param classNode ASM tree node of the target class
+     */
     void addTargetClass(Object scope, String name, ClassNode classNode) {
         synchronized (this.targets) {
             TargetKey key = new TargetKey(scope, name);
@@ -152,6 +166,13 @@ class MixinAgentClassLoader extends ClassLoader {
         }
     }
 
+    /**
+     * Updates the cached original bytecode for an already-registered target class after redefine.
+     *
+     * @param scope Container scope handle, or {@code null} for unscoped
+     * @param name Name of the target class
+     * @param bytecode Updated un-mixed target bytecode
+     */
     void updateTargetClass(Object scope, String name, byte[] bytecode) {
         synchronized (this.targets) {
             TargetKey key = new TargetKey(scope, name);
@@ -192,6 +213,12 @@ class MixinAgentClassLoader extends ClassLoader {
         }
     }
 
+    /**
+     * Gets all registered original target bytecode entries matching {@code name} across scopes.
+     *
+     * @param name Name of the target class
+     * @return List of matching target entries
+     */
     List<TargetEntry> getOriginalTargetEntries(String name) {
         synchronized (this.targets) {
             List<TargetEntry> result = new ArrayList<TargetEntry>();

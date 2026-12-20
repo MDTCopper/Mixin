@@ -42,7 +42,7 @@ import org.spongepowered.asm.mixin.transformer.MixinInfo.MixinClassNode;
 import org.spongepowered.asm.mixin.transformer.MixinInfo.MixinMethodNode;
 import org.spongepowered.asm.mixin.transformer.meta.MixinProxy;
 import org.spongepowered.asm.mixin.transformer.throwables.MixinTransformerError;
-import org.spongepowered.asm.service.MixinService;
+import org.spongepowered.asm.service.MixinScope;
 import org.spongepowered.asm.util.Annotations;
 import org.spongepowered.asm.util.Bytecode;
 import org.spongepowered.asm.util.LanguageFeatures;
@@ -50,7 +50,9 @@ import org.spongepowered.asm.util.Bytecode.Visibility;
 
 /**
  * This coprocessor handles transformations to accessor mixins themselves as
- * they are classloaded.
+ * they are classloaded. Besides ensuring that the interface is public, its
+ * primary responsibility is to transform the decorated accessor methods into
+ * proxies for the target members.
  */
 class MixinCoprocessorAccessor extends MixinCoprocessor {
 
@@ -89,11 +91,8 @@ class MixinCoprocessorAccessor extends MixinCoprocessor {
         if (!MixinEnvironment.getCompatibilityLevel().supports(LanguageFeatures.METHODS_IN_INTERFACES)) {
             return ProcessResult.NONE;
         }
-        Object scope = MixinService.getService().getBytecodeProvider().getRootScope();
-        MixinInfo mixin = this.accessorMixins.get(new ScopeKey(scope, className));
-        if (mixin == null && scope != null) {
-            mixin = this.accessorMixins.get(new ScopeKey(null, className));
-        }
+        Object scope = MixinScope.get();
+        MixinInfo mixin = ScopeKey.getScoped(this.accessorMixins, scope, className);
         if (mixin == null) {
             return ProcessResult.NONE;
         }
@@ -134,6 +133,8 @@ class MixinCoprocessorAccessor extends MixinCoprocessor {
     private Method getAccessorMethod(MixinInfo mixin, MethodNode methodNode, ClassInfo targetClass) throws MixinTransformerError {
         Method method = mixin.getClassInfo().findMethod(methodNode, ClassInfo.INCLUDE_ALL);
         
+        // Normally the target will be renamed when the mixin is conformed to the target, if we get here
+        // without this happening then we will end up invoking an undecorated method, which is bad!
         if (!method.isConformed()) {
             String uniqueName = targetClass.getMethodMapper().getUniqueName(mixin, methodNode, this.sessionId, true);
             method.conform(uniqueName);

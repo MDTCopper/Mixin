@@ -24,7 +24,9 @@
  */
 package org.spongepowered.asm.mixin.transformer;
 
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Composite cache/lookup key pairing an opaque container scope with a class/member name.
@@ -36,6 +38,36 @@ final class ScopeKey {
     ScopeKey(Object scope, String name) {
         this.scope = scope;
         this.name = name;
+    }
+
+    /**
+     * Look up a value in a scope-keyed map, falling back to the unscoped ({@code null}) entry if needed.
+     *
+     * @param map target map
+     * @param scope active scope handle, or {@code null}
+     * @param name class or member name
+     * @param <V> value type
+     * @return matching value, or {@code null} if absent
+     */
+    static <V> V getScoped(Map<ScopeKey, V> map, Object scope, String name) {
+        V value = map.get(new ScopeKey(scope, name));
+        if (value == null && scope != null) {
+            value = map.get(new ScopeKey(null, name));
+        }
+        return value;
+    }
+
+    /**
+     * Check whether a scope-keyed set contains {@code (scope, name)} or the unscoped {@code (null, name)}.
+     *
+     * @param set target set
+     * @param scope active scope handle, or {@code null}
+     * @param name class or member name
+     * @return true if present in {@code scope} or unscoped
+     */
+    static boolean containsScoped(Set<ScopeKey> set, Object scope, String name) {
+        return set.contains(new ScopeKey(scope, name))
+                || (scope != null && set.contains(new ScopeKey(null, name)));
     }
 
     @Override

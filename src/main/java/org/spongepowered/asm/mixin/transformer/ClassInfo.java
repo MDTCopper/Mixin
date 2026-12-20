@@ -33,8 +33,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.spongepowered.asm.logging.Level;
 import org.spongepowered.asm.logging.ILogger;
@@ -60,6 +60,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.transformer.ClassInfo.Member.Type;
 import org.spongepowered.asm.mixin.transformer.MixinInfo.MixinClassNode;
 import org.spongepowered.asm.service.IClassBytecodeProvider;
+import org.spongepowered.asm.service.MixinScope;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.Annotations;
 import org.spongepowered.asm.util.Bytecode;
@@ -680,6 +681,11 @@ public final class ClassInfo {
 
     private static final ClassInfo OBJECT = new ClassInfo();
 
+    /**
+     * Sentinel stored in {@link #cache} for negative lookups (since ConcurrentHashMap disallows null values)
+     */
+    private static final ClassInfo MISSING = new ClassInfo();
+
     static {
         ClassInfo.cache.put(new ScopeKey(null, ClassInfo.JAVA_LANG_OBJECT), ClassInfo.OBJECT);
     }
@@ -1080,10 +1086,20 @@ public final class ClassInfo {
         return this.name;
     }
 
+    /**
+     * Get the opaque defining scope/container handle for this class info
+     *
+     * @return scope handle or null if unscoped
+     */
     public Object getScope() {
         return this.scope;
     }
 
+    /**
+     * Check whether this ClassInfo represents {@link Object}
+     *
+     * @return true if this is {@code java/lang/Object}
+     */
     public boolean isObject() {
         return this == ClassInfo.OBJECT;
     }
@@ -2007,14 +2023,14 @@ public final class ClassInfo {
      * @return ClassInfo instance for the supplied classNode
      */
     static ClassInfo fromClassNode(ClassNode classNode) {
-        Object rootScope = MixinService.getService().getBytecodeProvider().getRootScope();
+        Object rootScope = MixinScope.get();
         return ClassInfo.fromClassNode(classNode, rootScope);
     }
 
     static ClassInfo fromClassNode(ClassNode classNode, Object scope) {
         ScopeKey key = new ScopeKey(scope, classNode.name);
         ClassInfo info = ClassInfo.cache.get(key);
-        if (info == null) {
+        if (info == null || info == ClassInfo.MISSING) {
             info = new ClassInfo(classNode, scope);
             ClassInfo existing = ClassInfo.cache.putIfAbsent(key, info);
             if (existing != null) {
@@ -2034,20 +2050,27 @@ public final class ClassInfo {
      *      name cannot be resolved for some reason
      */
     public static ClassInfo forName(String className) {
-        Object rootScope = MixinService.getService().getBytecodeProvider().getRootScope();
+        Object rootScope = MixinScope.get();
         return ClassInfo.forName(className, rootScope, false);
     }
 
     /**
      * Quiet variant of {@link #forName(String)} that does not emit a warning on ClassNotFoundException.
+     *
+     * @param className Class name to look up
+     * @return ClassInfo for the specified class name or null if not found
      */
     public static ClassInfo forNameQuiet(String className) {
-        Object rootScope = MixinService.getService().getBytecodeProvider().getRootScope();
+        Object rootScope = MixinScope.get();
         return ClassInfo.forName(className, rootScope, true);
     }
 
     /**
      * Return a ClassInfo for the specified class name resolved within {@code fromScope}.
+     *
+     * @param className Class name to look up
+     * @param fromScope Opaque defining scope handle, or null for flat classpath
+     * @return ClassInfo for the specified class name or null if not found
      */
     public static ClassInfo forName(String className, Object fromScope) {
         return ClassInfo.forName(className, fromScope, false);
@@ -2062,7 +2085,7 @@ public final class ClassInfo {
         ScopeKey lookupKey = new ScopeKey(fromScope, className);
         ClassInfo cached = ClassInfo.cache.get(lookupKey);
         if (cached != null) {
-            return cached;
+            return cached == ClassInfo.MISSING ? null : cached;
         }
 
         ClassInfo info = null;
@@ -2072,11 +2095,13 @@ public final class ClassInfo {
             IClassBytecodeProvider.ScopedClassNode scoped = provider.getScopedClassNode(className, fromScope, true, flags);
             ScopeKey canonicalKey = new ScopeKey(scoped.scope, className);
             info = ClassInfo.cache.get(canonicalKey);
-            if (info == null) {
+            if (info == null || info == ClassInfo.MISSING) {
                 info = new ClassInfo(scoped.node, scoped.scope);
                 ClassInfo existing = ClassInfo.cache.putIfAbsent(canonicalKey, info);
-                if (existing != null) {
+                if (existing != null && existing != ClassInfo.MISSING) {
                     info = existing;
+                } else if (existing == ClassInfo.MISSING) {
+                    ClassInfo.cache.put(canonicalKey, info);
                 }
             }
         } catch (Exception ex) {
@@ -2086,8 +2111,8 @@ public final class ClassInfo {
             }
         }
 
+        ClassInfo.cache.put(lookupKey, info != null ? info : ClassInfo.MISSING);
         if (info != null) {
-            ClassInfo.cache.put(lookupKey, info);
             ClassInfo.logger.trace("Added class metadata for {} to metadata cache", className);
         }
 
@@ -2147,7 +2172,7 @@ public final class ClassInfo {
      *      class does not have an entry in the cache
      */
     public static ClassInfo fromCache(String className) {
-        Object rootScope = MixinService.getService().getBytecodeProvider().getRootScope();
+        Object rootScope = MixinScope.get();
         return ClassInfo.cache.get(new ScopeKey(rootScope, className.replace('.', '/')));
     }
 

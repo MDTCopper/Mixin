@@ -35,12 +35,22 @@ import java.util.Set;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.transformer.throwables.MixinTransformerError;
-import org.spongepowered.asm.service.MixinService;
+import org.spongepowered.asm.service.MixinScope;
 import org.spongepowered.asm.util.LanguageFeatures;
 import org.spongepowered.asm.util.asm.ClassNodeAdapter;
 
 /**
- * Coprocessor which handles merging nest members into nest hosts.
+ * In Java 11 and above, access control semantics for inner members are reified
+ * in the concept of nesting, where an "outermost" class becomes a "nest host"
+ * for all nested classes. Since a mixin can be applied to an inner class, the
+ * process of adding any inner classes of mixins to the nest is not as simple as
+ * having the target class become the nest host. Thus the nest host of conformed
+ * inner classes is resolved during the <em>prepare</em> phase so that any
+ * classes which need to have their nests expanded can be processed accordingly.
+ * 
+ * <p>This coprocessor therefore processes all classes regardless of whether
+ * they are mixin targets or not, in order to add any additional nest members
+ * where a mixin targets the class, or one of its existing nest members.</p>
  */
 class MixinCoprocessorNestHost extends MixinCoprocessor {
     
@@ -72,11 +82,8 @@ class MixinCoprocessorNestHost extends MixinCoprocessor {
 
     @Override
     boolean postProcess(String className, ClassNode classNode) {
-        Object scope = MixinService.getService().getBytecodeProvider().getRootScope();
-        Set<String> newMembers = this.nestHosts.get(new ScopeKey(scope, className));
-        if (newMembers == null && scope != null) {
-            newMembers = this.nestHosts.get(new ScopeKey(null, className));
-        }
+        Object scope = MixinScope.get();
+        Set<String> newMembers = ScopeKey.getScoped(this.nestHosts, scope, className);
         if (newMembers == null) {
             return false;
         }

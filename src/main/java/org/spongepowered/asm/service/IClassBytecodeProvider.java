@@ -72,9 +72,22 @@ public interface IClassBytecodeProvider {
      * A {@code null} scope represents a flat classpath with no container isolation.
      */
     public static final class ScopedClassNode {
+        /**
+         * Resolved ASM class node
+         */
         public final ClassNode node;
+
+        /**
+         * Opaque defining scope/container handle, or {@code null} for a flat classpath
+         */
         public final Object scope;
 
+        /**
+         * Create a scoped class node pairing a class node with its defining scope.
+         *
+         * @param node resolved ASM class node
+         * @param scope opaque defining scope handle, or {@code null}
+         */
         public ScopedClassNode(ClassNode node, Object scope) {
             this.node = node;
             this.scope = scope;
@@ -82,29 +95,16 @@ public interface IClassBytecodeProvider {
     }
 
     /**
-     * Returns the current root (target container) scope handle, or {@code null} for a flat classpath.
-     */
-    default Object getRootScope() {
-        return null;
-    }
-
-    /**
-     * Pushes a temporary root scope for the current thread (used when a single engine serves
-     * multiple isolated containers), returning the previous scope handle.
-     */
-    default Object pushRootScope(Object scope) {
-        return null;
-    }
-
-    /**
-     * Restores the root scope returned by {@link #pushRootScope(Object)}.
-     */
-    default void popRootScope(Object previousScope) {
-    }
-
-    /**
      * Retrieve a class node resolved from the given defining scope ({@code null} means root scope),
      * together with the actual scope/container that owns the resolved class.
+     *
+     * @param name class name
+     * @param fromScope defining scope to resolve from, or {@code null} for root scope
+     * @param runTransformers whether to run class transformers
+     * @param readerFlags {@link org.objectweb.asm.ClassReader} flags
+     * @return resolved class node paired with its owning scope
+     * @throws ClassNotFoundException if the class cannot be found
+     * @throws IOException if reading the class bytecode fails
      */
     default ScopedClassNode getScopedClassNode(String name, Object fromScope, boolean runTransformers, int readerFlags)
             throws ClassNotFoundException, IOException {

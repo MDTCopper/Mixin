@@ -985,20 +985,36 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
     }
     
     /**
-     * Get marshalling handle
+     * Get the target container scope this config is bound to.
+     *
+     * @return target scope handle, or {@code null} if unscoped
      */
     Object getTargetScope() {
         return this.targetScope;
     }
 
+    /**
+     * Bind this config to a target container scope.
+     *
+     * @param targetScope target scope handle, or {@code null} if unscoped
+     */
     void setTargetScope(Object targetScope) {
         this.targetScope = targetScope;
     }
 
+    /**
+     * Check whether this config applies to the given scope.
+     *
+     * @param scope active scope handle
+     * @return true if this config is unscoped or matches {@code scope}
+     */
     boolean matchesScope(Object scope) {
         return this.targetScope == null || Objects.equals(this.targetScope, scope);
     }
 
+    /**
+     * Get marshalling handle
+     */
     public Config getHandle() {
         if (this.handle == null) {
             this.handle = new Config(this);

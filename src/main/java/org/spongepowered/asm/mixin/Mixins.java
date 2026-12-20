@@ -61,7 +61,7 @@ public final class Mixins {
     private static final Set<String> errorHandlers = new LinkedHashSet<String>();
     
     /**
-     * Names of configs which have already been registered
+     * Configs which have already been registered
      */
     private static final Set<Config> registeredConfigs = new HashSet<Config>();
     
@@ -146,7 +146,17 @@ public final class Mixins {
     }
     
     /**
-     * Get the number of "unvisited" configurations available.
+     * Get the number of "unvisited" configurations available. This is the
+     * number of configurations which have been added since the last selection
+     * attempt.
+     * 
+     * <p>If the transformer has already entered a phase but no mixins have yet
+     * been applied, it is safe to visit any additional configs which were
+     * registered in the mean time and may wish to apply to the current phase.
+     * This is particularly true during the PREINIT phase, which by necessity
+     * must start as soon as the first class is transformed after bootstrapping,
+     * but may not have any valid mixins until later in the actual preinit
+     * process due to the order in which things are discovered.
      * 
      * @return unvisited config count
      */

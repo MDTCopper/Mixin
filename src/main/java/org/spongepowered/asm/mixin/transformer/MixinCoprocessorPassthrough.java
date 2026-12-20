@@ -28,7 +28,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import org.objectweb.asm.tree.ClassNode;
-import org.spongepowered.asm.service.MixinService;
+import org.spongepowered.asm.service.MixinScope;
 
 /**
  * Passthrough coprocessor which simply keeps track of classes which are
@@ -66,10 +66,8 @@ class MixinCoprocessorPassthrough extends MixinCoprocessor {
     
     @Override
     ProcessResult process(String className, ClassNode classNode) {
-        Object scope = MixinService.getService().getBytecodeProvider().getRootScope();
-        boolean match = this.loadable.contains(new ScopeKey(scope, className))
-                || (scope != null && this.loadable.contains(new ScopeKey(null, className)));
-        return match ? ProcessResult.PASSTHROUGH_NONE : ProcessResult.NONE;
+        Object scope = MixinScope.get();
+        return ScopeKey.containsScoped(this.loadable, scope, className) ? ProcessResult.PASSTHROUGH_NONE : ProcessResult.NONE;
     }
 
 }

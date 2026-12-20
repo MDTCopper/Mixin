@@ -40,6 +40,7 @@ import org.spongepowered.asm.mixin.transformer.ClassInfo.Method;
 import org.spongepowered.asm.mixin.transformer.ext.IClassGenerator;
 import org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException;
 import org.spongepowered.asm.service.ISyntheticClassInfo;
+import org.spongepowered.asm.service.MixinScope;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.IConsumer;
 import org.spongepowered.asm.util.asm.ASM;
@@ -363,11 +364,7 @@ final class InnerClassGenerator implements IClassGenerator {
     @Override
     public boolean generate(String name, ClassNode classNode) {
         String ref = name.replace('.', '/');
-        Object scope = MixinService.getService().getBytecodeProvider().getRootScope();
-        InnerClassInfo info = this.innerClasses.get(new ScopeKey(scope, ref));
-        if (info == null && scope != null) {
-            info = this.innerClasses.get(new ScopeKey(null, ref));
-        }
+        InnerClassInfo info = ScopeKey.getScoped(this.innerClasses, MixinScope.get(), ref);
         if (info == null) {
             return false;
         }

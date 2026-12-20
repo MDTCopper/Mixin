@@ -38,7 +38,7 @@ import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.transformer.IMixinTransformer;
 import org.spongepowered.asm.mixin.transformer.ext.IHotSwap;
 import org.spongepowered.asm.mixin.transformer.throwables.MixinReloadException;
-import org.spongepowered.asm.service.IClassBytecodeProvider;
+import org.spongepowered.asm.service.MixinScope;
 import org.spongepowered.asm.service.IMixinService;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.service.ServiceNotAvailableError;
@@ -90,7 +90,7 @@ public class MixinAgent implements IHotSwap {
             try {
                 MixinAgent.log(Level.INFO, "Redefining class {}", className);
                 String dotName = className.replace('/', '.');
-                Object scope = MixinService.getService().getBytecodeProvider().getRootScope();
+                Object scope = MixinScope.get();
                 MixinAgent.classLoader.updateTargetClass(scope, dotName, classfileBuffer);
                 return MixinAgent.this.classTransformer.transformClassBytes(null, dotName, classfileBuffer);
             } catch (Throwable th) {
@@ -121,7 +121,6 @@ public class MixinAgent implements IHotSwap {
          */
         private boolean reApplyMixins(List<String> targets) {
             IMixinService service = MixinService.getService();
-            IClassBytecodeProvider provider = service.getBytecodeProvider();
 
             for (String target : targets) {
                 String targetName = target.replace('/', '.');
@@ -131,7 +130,7 @@ public class MixinAgent implements IHotSwap {
                     return false;
                 }
                 for (MixinAgentClassLoader.TargetEntry entry : entries) {
-                    Object prevScope = provider.pushRootScope(entry.scope);
+                    Object prevScope = MixinScope.push(entry.scope);
                     try {
                         MixinAgent.log(Level.DEBUG, "Re-transforming target class {}", target);
                         Class<?> targetClass = service.getClassProvider().findClass(targetName);
@@ -140,13 +139,13 @@ public class MixinAgent implements IHotSwap {
                         try {
                             MixinAgent.instrumentation.redefineClasses(new ClassDefinition(targetClass, targetBytecode));
                         } finally {
-                            MixinAgent.reApplying.set(Boolean.FALSE);
+                            MixinAgent.reApplying.remove();
                         }
                     } catch (Throwable th) {
                         MixinAgent.log(Level.ERROR, "Error while re-transforming target class {}", target, th);
                         return false;
                     } finally {
-                        provider.popRootScope(prevScope);
+                        MixinScope.pop(prevScope);
                     }
                 }
             }
@@ -207,7 +206,7 @@ public class MixinAgent implements IHotSwap {
 
     @Override
     public void registerTargetClass(String name, ClassNode classNode) {
-        Object scope = MixinService.getService().getBytecodeProvider().getRootScope();
+        Object scope = MixinScope.get();
         MixinAgent.classLoader.addTargetClass(scope, name, classNode);
     }
 
