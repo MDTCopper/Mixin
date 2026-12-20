@@ -45,7 +45,7 @@ import org.spongepowered.asm.util.Quantifier;
 import org.spongepowered.asm.util.SignaturePrinter;
 import org.spongepowered.asm.util.asm.IAnnotationHandle;
 
-import com.google.common.base.Strings;
+import org.spongepowered.asm.util.Strings;
 
 /**
  * A {@link ITargetSelector Target Selector} which matches candidates using

@@ -26,8 +26,8 @@ package org.spongepowered.asm.obfuscation.mapping.common;
 
 import org.spongepowered.asm.obfuscation.mapping.IMapping;
 
-import com.google.common.base.Objects;
-import com.google.common.base.Strings;
+import java.util.Objects;
+import org.spongepowered.asm.util.Strings;
 
 /**
  * Stores information about a field mapping during AP runs
@@ -102,7 +102,7 @@ public class MappingField implements IMapping<MappingField> {
     
     @Override
     public int hashCode() {
-        return Objects.hashCode(this.toString());
+        return Objects.hash(this.toString());
     }
     
     @Override
@@ -111,7 +111,7 @@ public class MappingField implements IMapping<MappingField> {
             return true;
         }
         if (obj instanceof MappingField) {
-            return Objects.equal(this.toString(), ((MappingField)obj).toString());
+            return Objects.equals(this.toString(), ((MappingField)obj).toString());
         }
         return false;
     }

@@ -36,7 +36,6 @@ import org.spongepowered.asm.logging.ILogger;
 import org.spongepowered.asm.logging.Level;
 import org.spongepowered.asm.service.MixinService;
 
-import com.google.common.base.Strings;
 
 /**
  * Prints information in a pretty box

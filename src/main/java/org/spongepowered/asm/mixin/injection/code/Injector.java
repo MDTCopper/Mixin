@@ -61,7 +61,7 @@ import org.spongepowered.asm.util.Bytecode;
 import org.spongepowered.asm.util.SignaturePrinter;
 import org.spongepowered.asm.util.Bytecode.DelegateInitialiser;
 
-import com.google.common.collect.ObjectArrays;
+import java.util.Arrays;
 
 /**
  * Base class for bytecode injectors
@@ -618,7 +618,7 @@ public abstract class Injector {
             }
         } catch (InvalidInjectionException ex) {
             String expected = this.methodArgs.length > args.length
-                    ? Bytecode.generateDescriptor(returnType, ObjectArrays.concat(args, injector.target.arguments, Type.class))
+                    ? Bytecode.generateDescriptor(returnType, Injector.concatTypes(args, injector.target.arguments))
                     : Bytecode.generateDescriptor(returnType, args);
             throw new InvalidInjectionException(this.info, String.format("%s. Handler signature: %s Expected signature: %s", ex.getMessage(),
                     this.methodNode.desc, expected));
@@ -763,6 +763,12 @@ public abstract class Injector {
      */
     private static boolean canCoerce(ClassInfo from, ClassInfo to) {
         return from != null && to != null && (to == from || to.hasSuperClass(from, Traversal.ALL, true));
+    }
+
+    private static Type[] concatTypes(Type[] first, Type[] second) {
+        Type[] result = Arrays.copyOf(first, first.length + second.length);
+        System.arraycopy(second, 0, result, first.length, second.length);
+        return result;
     }
 
 }

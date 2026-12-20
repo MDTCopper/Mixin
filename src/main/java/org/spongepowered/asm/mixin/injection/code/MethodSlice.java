@@ -46,7 +46,7 @@ import org.spongepowered.asm.mixin.injection.throwables.InvalidSliceException;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.Annotations;
 
-import com.google.common.base.Strings;
+import org.spongepowered.asm.util.Strings;
 
 /**
  * Stores information about a defined method slice for a particular injector.

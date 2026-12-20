@@ -46,8 +46,8 @@ import org.spongepowered.asm.util.Quantifier;
 import org.spongepowered.asm.util.SignaturePrinter;
 import org.spongepowered.asm.util.asm.ASM;
 
-import com.google.common.base.Objects;
-import com.google.common.base.Strings;
+import java.util.Objects;
+import org.spongepowered.asm.util.Strings;
 
 /**
  * <p>Struct which defines an <b>Explcit Target selector</b>,  See
@@ -751,9 +751,9 @@ public final class MemberInfo implements ITargetSelectorRemappable, ITargetSelec
                 : other instanceof ITargetSelectorRemappable ? ((ITargetSelectorRemappable)other).isField() : false;
         
         return this.compareMatches(other) && this.forceField == otherForceField
-                && Objects.equal(this.owner, other.getOwner())
-                && Objects.equal(this.name, other.getName())
-                && Objects.equal(this.desc, other.getDesc());
+                && Objects.equals(this.owner, other.getOwner())
+                && Objects.equals(this.name, other.getName())
+                && Objects.equals(this.desc, other.getDesc());
     }
     
     /**
@@ -771,7 +771,7 @@ public final class MemberInfo implements ITargetSelectorRemappable, ITargetSelec
      */
     @Override
     public int hashCode() {
-        return Objects.hashCode(this.matches, this.owner, this.name, this.desc);
+        return Objects.hash(this.matches, this.owner, this.name, this.desc);
     }
     
     /* (non-Javadoc)

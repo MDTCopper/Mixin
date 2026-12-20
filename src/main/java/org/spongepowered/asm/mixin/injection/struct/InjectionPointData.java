@@ -54,9 +54,7 @@ import org.spongepowered.asm.util.Bytecode;
 import org.spongepowered.asm.util.IMessageSink;
 import org.spongepowered.asm.util.asm.IAnnotationHandle;
 
-import com.google.common.base.Joiner;
-import com.google.common.base.Strings;
-import com.google.common.primitives.Ints;
+import org.spongepowered.asm.util.Strings;
 
 /**
  * Data read from an {@link org.spongepowered.asm.mixin.injection.At} annotation
@@ -415,7 +413,12 @@ public class InjectionPointData {
             }                
         }
         
-        return Ints.toArray(parsed);
+        int[] result = new int[parsed.size()];
+        int i = 0;
+        for (Integer opcode : parsed) {
+            result[i++] = opcode.intValue();
+        }
+        return result;
     }
 
     /**
@@ -438,7 +441,7 @@ public class InjectionPointData {
     }
 
     private static Pattern createPattern() {
-        return Pattern.compile(String.format("^(.+?)(:(%s))?$", Joiner.on('|').join(Specifier.values())));
+        return Pattern.compile(String.format("^(.+?)(:(%s))?$", Strings.join('|', Specifier.values())));
     }
 
     /**

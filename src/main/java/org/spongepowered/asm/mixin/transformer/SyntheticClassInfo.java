@@ -27,7 +27,7 @@ package org.spongepowered.asm.mixin.transformer;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.service.ISyntheticClassInfo;
 
-import com.google.common.base.Preconditions;
+import java.util.Objects;
 
 /**
  * Information bundle about a synthetic class provided by Mixin
@@ -45,8 +45,8 @@ public abstract class SyntheticClassInfo implements ISyntheticClassInfo {
     protected final String name;
     
     protected SyntheticClassInfo(IMixinInfo mixin, String name) {
-        Preconditions.checkNotNull(mixin, "parent");
-        Preconditions.checkNotNull(name, "name");
+        Objects.requireNonNull(mixin, "parent");
+        Objects.requireNonNull(name, "name");
         
         this.mixin = mixin;
         this.name = name.replace('.', '/');;

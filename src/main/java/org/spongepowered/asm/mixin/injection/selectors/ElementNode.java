@@ -41,7 +41,7 @@ import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.spongepowered.asm.util.Handles;
 
-import com.google.common.base.Strings;
+import org.spongepowered.asm.util.Strings;
 
 /**
  * Wrapper for all node types supported by {@link ITargetSelector target

@@ -44,8 +44,6 @@ import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.IConsumer;
 import org.spongepowered.asm.util.asm.ASM;
 
-import com.google.common.collect.BiMap;
-import com.google.common.collect.HashBiMap;
 
 /**
  * Class generator which creates unique copies of inner classes within mixins
@@ -346,8 +344,8 @@ final class InnerClassGenerator implements IClassGenerator {
      * @return BiMap of original (mixin) inner class names to conformed class
      *      names
      */
-    BiMap<String, String> getInnerClasses(MixinInfo owner, String targetName) {
-        BiMap<String, String> innerClasses = HashBiMap.<String, String>create();
+    Map<String, String> getInnerClasses(MixinInfo owner, String targetName) {
+        Map<String, String> innerClasses = new HashMap<String, String>();
         for (InnerClassInfo innerClass : this.innerClasses.values()) {
             if (innerClass.getMixin() == owner && targetName.equals(innerClass.getTargetName())) {
                 innerClasses.put(innerClass.getOriginalName(), innerClass.getName());

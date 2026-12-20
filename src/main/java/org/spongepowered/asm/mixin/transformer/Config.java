@@ -35,7 +35,7 @@ import org.spongepowered.asm.mixin.extensibility.IMixinConfig;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigSource;
 import org.spongepowered.asm.service.MixinService;
 
-import com.google.common.base.Strings;
+import org.spongepowered.asm.util.Strings;
 
 /**
  * Handle for marshalling mixin configs outside of the transformer package

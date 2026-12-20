@@ -30,7 +30,6 @@ import org.objectweb.asm.tree.LocalVariableNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.spongepowered.asm.mixin.injection.selectors.ITargetSelectorByName;
 
-import com.google.common.base.Strings;
 
 /**
  * Generates callback signature for callback pretty-print

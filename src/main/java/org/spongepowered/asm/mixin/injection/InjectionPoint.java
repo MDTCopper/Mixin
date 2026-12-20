@@ -61,10 +61,8 @@ import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.Annotations;
 import org.spongepowered.asm.util.IMessageSink;
 
-import com.google.common.base.Joiner;
-import com.google.common.base.Strings;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableList.Builder;
+import org.spongepowered.asm.util.Strings;
+import java.util.Collections;
 
 /**
  * <p>Base class for injection point discovery classes. Each subclass describes
@@ -471,7 +469,7 @@ public abstract class InjectionPoint {
          */
         @Override
         public String toString() {
-            return "CompositeInjectionPoint(" + this.getClass().getSimpleName() + ")[" + Joiner.on(',').join(this.components) + "]";
+            return "CompositeInjectionPoint(" + this.getClass().getSimpleName() + ")[" + Strings.join(',', this.components) + "]";
         }
     }
 
@@ -691,14 +689,14 @@ public abstract class InjectionPoint {
      *      failed
      */
     public static List<InjectionPoint> parse(IInjectionPointContext context, List<AnnotationNode> ats) {
-        Builder<InjectionPoint> injectionPoints = ImmutableList.<InjectionPoint>builder();
+        List<InjectionPoint> injectionPoints = new ArrayList<InjectionPoint>();
         for (AnnotationNode at : ats) {
             InjectionPoint injectionPoint = InjectionPoint.parse(new InjectionPointAnnotationContext(context, at, "at"), at);
             if (injectionPoint != null) {
                 injectionPoints.add(injectionPoint);
             }
         }
-        return injectionPoints.build();
+        return Collections.unmodifiableList(injectionPoints);
     }
     
     /**
@@ -770,7 +768,7 @@ public abstract class InjectionPoint {
         int flags = InjectionPoint.Flags.parse(at);
         
         if (args == null) {
-            args = ImmutableList.<String>of();
+            args = Collections.<String>emptyList();
         }
 
         return InjectionPoint.parse(context, value, shift, by, args, target, slice, ordinal, opcode, id, flags);

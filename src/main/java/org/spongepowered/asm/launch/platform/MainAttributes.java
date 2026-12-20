@@ -43,7 +43,7 @@ import java.util.jar.Manifest;
 import org.spongepowered.asm.util.Files;
 import org.spongepowered.asm.util.JavaVersion;
 
-import com.google.common.io.ByteSource;
+import java.io.FileInputStream;
 
 /**
  * "Main" attribute cache for a URI container, mainly to avoid constantly
@@ -149,10 +149,9 @@ public final class MainAttributes {
     private static Attributes getDirAttributes(File dir) {
         File manifestFile = new File(dir, JarFile.MANIFEST_NAME);
         if (manifestFile.isFile()) {
-            ByteSource source = com.google.common.io.Files.asByteSource(manifestFile);
             InputStream inputStream = null;
             try {
-                inputStream = source.openBufferedStream();
+                inputStream = new BufferedInputStream(new FileInputStream(manifestFile));
                 Manifest manifest = new Manifest(inputStream);
                 return manifest.getMainAttributes();
             } catch (IOException ex) {

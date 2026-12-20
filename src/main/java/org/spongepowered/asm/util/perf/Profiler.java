@@ -33,9 +33,8 @@ import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.PrettyPrinter;
 import org.spongepowered.asm.util.PrettyPrinter.Alignment;
 
-import com.google.common.base.Joiner;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableList.Builder;
+import org.spongepowered.asm.util.Strings;
+import java.util.ArrayList;
 
 /**
  * Performance profiler for Mixin.
@@ -793,7 +792,7 @@ public final class Profiler {
      * @return new profiler section
      */
     public Section begin(int flags, String... path) {
-        return this.begin(flags, Joiner.on('.').join(path));
+        return this.begin(flags, Strings.join('.', path));
     }
 
     /**
@@ -1013,7 +1012,7 @@ public final class Profiler {
 
         // Collect sections from all profilers into ResultSections
         synchronized (Profiler.profilers) {
-            id = Joiner.on(',').join(Profiler.profilers.values());
+            id = Strings.join(',', Profiler.profilers.values());
             allPhases = new LinkedHashSet<String>();
             allSections = new TreeMap<String, Section>() {
 
@@ -1164,11 +1163,11 @@ public final class Profiler {
      * @return immutable collection of profilers
      */
     public static Collection<Profiler> getProfilers() {
-        Builder<Profiler> list = ImmutableList.<Profiler>builder();
+        List<Profiler> list = new ArrayList<Profiler>();
         synchronized (Profiler.profilers) {
             list.addAll(Profiler.profilers.values());
         }
-        return list.build();
+        return Collections.unmodifiableList(list);
     }
     
 }

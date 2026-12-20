@@ -53,10 +53,6 @@ import org.spongepowered.asm.util.Annotations;
 import org.spongepowered.asm.util.Bytecode;
 import org.spongepowered.asm.util.Constants;
 
-import com.google.common.primitives.Doubles;
-import com.google.common.primitives.Floats;
-import com.google.common.primitives.Ints;
-import com.google.common.primitives.Longs;
 
 /**
  * Special injection point which can be defined by an {@link Constant}
@@ -174,10 +170,10 @@ public class BeforeConstant extends InjectionPoint {
         
         this.ordinal = data.getOrdinal();
         this.nullValue = empty != null && empty.booleanValue();
-        this.intValue = Ints.tryParse(data.get("intValue", ""));
-        this.floatValue = Floats.tryParse(data.get("floatValue", ""));
-        this.longValue = Longs.tryParse(data.get("longValue", ""));
-        this.doubleValue = Doubles.tryParse(data.get("doubleValue", ""));
+        this.intValue = BeforeConstant.tryParseInt(data.get("intValue", ""));
+        this.floatValue = BeforeConstant.tryParseFloat(data.get("floatValue", ""));
+        this.longValue = BeforeConstant.tryParseLong(data.get("longValue", ""));
+        this.doubleValue = BeforeConstant.tryParseDouble(data.get("doubleValue", ""));
         this.stringValue = data.get("stringValue", (String)null);
         String strClassValue = data.get("classValue", (String)null);
         this.typeValue = strClassValue != null ? Type.getObjectType(strClassValue.replace('.', '/')) : null;
@@ -219,7 +215,7 @@ public class BeforeConstant extends InjectionPoint {
                 opcodes.add(Integer.valueOf(opcode));
             }
         }
-        return Ints.toArray(opcodes);
+        return BeforeConstant.toIntArray(opcodes);
     }
 
     @Override
@@ -320,6 +316,48 @@ public class BeforeConstant extends InjectionPoint {
             }
         }
         return counter;
+    }
+
+
+    private static Integer tryParseInt(String s) {
+        try {
+            return Integer.valueOf(Integer.parseInt(s));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private static Long tryParseLong(String s) {
+        try {
+            return Long.valueOf(Long.parseLong(s));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private static Float tryParseFloat(String s) {
+        try {
+            return Float.valueOf(Float.parseFloat(s));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private static Double tryParseDouble(String s) {
+        try {
+            return Double.valueOf(Double.parseDouble(s));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private static int[] toIntArray(Collection<Integer> values) {
+        int[] arr = new int[values.size()];
+        int i = 0;
+        for (Integer value : values) {
+            arr[i++] = value.intValue();
+        }
+        return arr;
     }
 
 }

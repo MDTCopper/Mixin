@@ -32,6 +32,7 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -76,8 +77,8 @@ import org.spongepowered.asm.util.asm.ASM;
 import org.spongepowered.asm.util.asm.MethodNodeEx;
 import org.spongepowered.asm.util.logging.MessageRouter;
 
-import com.google.common.base.Joiner;
-import com.google.common.collect.ImmutableSet;
+import org.spongepowered.asm.util.Strings;
+import java.util.Collections;
 
 /**
  * Contructs information about an injection from an {@link Inject} annotation
@@ -640,7 +641,7 @@ public abstract class InjectionInfo extends SpecialMethodInfo implements ISliceC
     }
     
     protected String getMessages() {
-        return this.messages != null ? " Messages: { " + Joiner.on(" ").join(this.messages) + "}" : "";
+        return this.messages != null ? " Messages: { " + Strings.join(" ", this.messages) + "}" : "";
     }
 
     /**
@@ -749,7 +750,7 @@ public abstract class InjectionInfo extends SpecialMethodInfo implements ISliceC
     }
     
     public static Set<Class<? extends Annotation>> getRegisteredAnnotations() {
-        return ImmutableSet.<Class<? extends Annotation>>copyOf(InjectionInfo.registeredAnnotations);
+        return Collections.unmodifiableSet(new LinkedHashSet<Class<? extends Annotation>>(Arrays.asList(InjectionInfo.registeredAnnotations)));
     }
 
 }

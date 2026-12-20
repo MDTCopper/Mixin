@@ -51,8 +51,7 @@ import org.spongepowered.asm.util.Bytecode;
 import org.spongepowered.asm.util.Constants;
 import org.spongepowered.asm.util.SignaturePrinter;
 
-import com.google.common.collect.ObjectArrays;
-import com.google.common.primitives.Ints;
+import java.util.Arrays;
 
 /**
  * <p>A bytecode injector which allows a method call, field access or
@@ -173,7 +172,7 @@ public class RedirectInjector extends InvokeInjector {
             this.targetArgs = Type.getArgumentTypes(node.desc);
             this.handlerArgs = this.isStatic
                     ? this.targetArgs
-                    : ObjectArrays.concat(Type.getObjectType(node.owner), this.targetArgs);
+                    : RedirectInjector.prependType(Type.getObjectType(node.owner), this.targetArgs);
         }
         
     }
@@ -401,7 +400,7 @@ public class RedirectInjector extends InvokeInjector {
             extraLocals.add(argSize);
             extraStack.add(argSize);
             // No need to truncate target arg indices, pushArgs ignores args which don't exist
-            argMap = Ints.concat(argMap, target.getArgIndices());
+            argMap = RedirectInjector.concatInts(argMap, target.getArgIndices());
         }
         AbstractInsnNode champion = this.invokeHandlerWithArgs(this.methodArgs, insns, argMap);
         if (invoke.coerceReturnType && invoke.returnType.getSort() >= Type.ARRAY) {
@@ -793,4 +792,18 @@ public class RedirectInjector extends InvokeInjector {
         extraStack.add();
     }
     
+
+    private static Type[] prependType(Type first, Type[] rest) {
+        Type[] result = new Type[rest.length + 1];
+        result[0] = first;
+        System.arraycopy(rest, 0, result, 1, rest.length);
+        return result;
+    }
+
+    private static int[] concatInts(int[] first, int[] second) {
+        int[] result = Arrays.copyOf(first, first.length + second.length);
+        System.arraycopy(second, 0, result, first.length, second.length);
+        return result;
+    }
+
 }

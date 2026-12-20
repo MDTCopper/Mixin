@@ -47,8 +47,6 @@ import org.spongepowered.asm.util.asm.MarkerNode;
 import org.spongepowered.asm.util.throwables.SyntheticBridgeException;
 import org.spongepowered.asm.util.throwables.SyntheticBridgeException.Problem;
 
-import com.google.common.base.Joiner;
-import com.google.common.primitives.Ints;
 
 /**
  * Utility methods for working with bytecode via ASM
@@ -869,7 +867,7 @@ public final class Bytecode {
      * @return method descriptor without return type
      */
     public static String getDescriptor(Type... args) {
-        return "(" + Joiner.on("").join(args) + ")";
+        return "(" + Strings.join("", args) + ")";
     }
     
     /**
@@ -931,7 +929,7 @@ public final class Bytecode {
         if (insn == null) {
             return false;
         }
-        return Ints.contains(Bytecode.CONSTANTS_ALL, insn.getOpcode());
+        return Bytecode.indexOfInt(Bytecode.CONSTANTS_ALL, insn.getOpcode()) >= 0;
     }
 
     /**
@@ -960,7 +958,7 @@ public final class Bytecode {
             return Type.getObjectType(((TypeInsnNode)insn).desc);
         }
         
-        int index = Ints.indexOf(Bytecode.CONSTANTS_ALL, insn.getOpcode());
+        int index = Bytecode.indexOfInt(Bytecode.CONSTANTS_ALL, insn.getOpcode());
         return index < 0 ? null : Bytecode.CONSTANTS_VALUES[index];
     }
 
@@ -997,7 +995,7 @@ public final class Bytecode {
             return Type.getType(Constants.CLASS_DESC);
         }
         
-        int index = Ints.indexOf(Bytecode.CONSTANTS_ALL, insn.getOpcode());
+        int index = Bytecode.indexOfInt(Bytecode.CONSTANTS_ALL, insn.getOpcode());
         return index < 0 ? null : Type.getType(Bytecode.CONSTANTS_TYPES[index]);
     }
     
@@ -1409,6 +1407,16 @@ public final class Bytecode {
         
         destination.addAll(source);
         return destination;
+    }
+
+
+    private static int indexOfInt(int[] array, int target) {
+        for (int i = 0; i < array.length; i++) {
+            if (array[i] == target) {
+                return i;
+            }
+        }
+        return -1;
     }
 
 }

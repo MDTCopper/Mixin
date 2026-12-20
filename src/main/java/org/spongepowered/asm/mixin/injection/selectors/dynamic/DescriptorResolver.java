@@ -43,8 +43,7 @@ import org.spongepowered.asm.util.Quantifier;
 import org.spongepowered.asm.util.asm.IAnnotatedElement;
 import org.spongepowered.asm.util.asm.IAnnotationHandle;
 
-import com.google.common.base.Joiner;
-import com.google.common.base.Strings;
+import org.spongepowered.asm.util.Strings;
 
 /**
  * Utility class which contains the logic for resolving descriptors
@@ -117,7 +116,7 @@ public final class DescriptorResolver {
             if (this.searched == null) {
                 return "";
             }
-            return String.format("Searched coordinates [ \"%s\" ]", Joiner.on("\", \"").join(this.searched));
+            return String.format("Searched coordinates [ \"%s\" ]", Strings.join("\", \"", this.searched));
         }
         
         /**

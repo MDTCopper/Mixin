@@ -68,9 +68,9 @@ import org.spongepowered.asm.util.perf.Profiler;
 import org.spongepowered.asm.util.perf.Profiler.Section;
 import org.spongepowered.asm.util.throwables.ConstraintViolationException;
 import org.spongepowered.asm.util.throwables.InvalidConstraintException;
+import java.util.Arrays;
+import java.util.Collections;
 
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableSet;
 
 /**
  * Applies mixins to a target class
@@ -80,7 +80,8 @@ class MixinApplicatorStandard {
     /**
      * Annotations which can have constraints
      */
-    protected static final List<Class<? extends Annotation>> CONSTRAINED_ANNOTATIONS = ImmutableList.<Class<? extends Annotation>>of(
+    @SuppressWarnings("unchecked")
+    protected static final List<Class<? extends Annotation>> CONSTRAINED_ANNOTATIONS = Collections.unmodifiableList(Arrays.<Class<? extends Annotation>>asList(
         Overwrite.class,
         Inject.class,
         ModifyArg.class,
@@ -88,7 +89,7 @@ class MixinApplicatorStandard {
         Redirect.class,
         ModifyVariable.class,
         ModifyConstant.class
-    );
+    ));
     
     /**
      * Passes the mixin applicator applies to each mixin
@@ -125,7 +126,7 @@ class MixinApplicatorStandard {
     /**
      * Order collection to use for all passes except ApplicatorPass.INJECT
      */
-    protected static final Set<Integer> ORDERS_NONE = ImmutableSet.<Integer>of(Integer.valueOf(0)); 
+    protected static final Set<Integer> ORDERS_NONE = Collections.singleton(Integer.valueOf(0)); 
 
     /**
      * Log more things

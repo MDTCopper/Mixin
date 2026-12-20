@@ -43,7 +43,7 @@ import org.spongepowered.asm.util.Constants;
 import org.spongepowered.asm.util.perf.Profiler;
 import org.spongepowered.asm.util.perf.Profiler.Section;
 
-import com.google.common.io.Files;
+import java.nio.file.Files;
 
 /**
  * Debug exporter
@@ -159,7 +159,7 @@ public class ExtensionClassExporter implements IExtension {
         try {
             byte[] bytecode = ExtensionClassExporter.getClassBytes(classNode, true);
             if (bytecode != null) {
-                Files.write(bytecode, outputFile);
+                Files.write(outputFile.toPath(), bytecode);
             }
         } catch (IOException ex) {
             // don't care

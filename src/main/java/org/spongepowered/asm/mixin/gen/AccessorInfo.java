@@ -51,9 +51,9 @@ import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.Annotations;
 import org.spongepowered.asm.util.Bytecode;
 
-import com.google.common.base.Joiner;
-import com.google.common.base.Strings;
-import com.google.common.collect.ImmutableSet;
+import org.spongepowered.asm.util.Strings;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 
 /**
  * Information about an accessor
@@ -68,7 +68,7 @@ public class AccessorInfo extends SpecialMethodInfo {
         /**
          * A field getter, accessor must accept no args and return field type
          */
-        FIELD_GETTER(ImmutableSet.<String>of("get", "is")) {
+        FIELD_GETTER(Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList("get", "is")))) {
             @Override
             AccessorGenerator getGenerator(AccessorInfo info) {
                 return new AccessorGeneratorFieldGetter(info);
@@ -79,7 +79,7 @@ public class AccessorInfo extends SpecialMethodInfo {
          * A field setter, accessor must accept single arg of the field type and
          * return void
          */
-        FIELD_SETTER(ImmutableSet.<String>of("set")) {
+        FIELD_SETTER(Collections.singleton("set")) {
             @Override
             AccessorGenerator getGenerator(AccessorInfo info) {
                 return new AccessorGeneratorFieldSetter(info);
@@ -89,7 +89,7 @@ public class AccessorInfo extends SpecialMethodInfo {
         /**
          * An invoker (proxy) method
          */
-        METHOD_PROXY(ImmutableSet.<String>of("call", "invoke")) {
+        METHOD_PROXY(Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList("call", "invoke")))) {
             @Override
             AccessorGenerator getGenerator(AccessorInfo info) {
                 return new AccessorGeneratorMethodProxy(info);
@@ -99,7 +99,7 @@ public class AccessorInfo extends SpecialMethodInfo {
         /**
          * An invoker (proxy) method
          */
-        OBJECT_FACTORY(ImmutableSet.<String>of("new", "create")) {
+        OBJECT_FACTORY(Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList("new", "create")))) {
             @Override
             AccessorGenerator getGenerator(AccessorInfo info) {
                 return new AccessorGeneratorObjectFactory(info);
@@ -226,7 +226,7 @@ public class AccessorInfo extends SpecialMethodInfo {
             for (AccessorType type : AccessorType.values()) {
                 prefixes.addAll(type.getExpectedPrefixes());
             }
-            return Joiner.on('|').join(prefixes);
+            return Strings.join('|', prefixes);
         }
 
     }

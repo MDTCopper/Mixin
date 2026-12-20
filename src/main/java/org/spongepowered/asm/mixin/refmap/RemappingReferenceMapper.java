@@ -35,10 +35,10 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.MixinEnvironment.Option;
 import org.spongepowered.asm.service.MixinService;
 
-import com.google.common.base.Charsets;
-import com.google.common.base.Strings;
-import com.google.common.io.Files;
-import com.google.common.io.LineProcessor;
+import java.io.BufferedReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import org.spongepowered.asm.util.Strings;
 
 /**
  * This adapter is designed to address a problem with mixins when "deobfCompile"
@@ -218,30 +218,21 @@ public final class RemappingReferenceMapper implements IReferenceMapper {
             return map;
         }
                 
-        try {
-            Files.readLines(file, Charsets.UTF_8, new LineProcessor<Object>() {
-                
-                @Override
-                public Object getResult() {
-                    return null;
+        try (BufferedReader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (Strings.isNullOrEmpty(line) || line.startsWith("#")) {
+                    continue;
                 }
-
-                @Override
-                public boolean processLine(String line) throws IOException {
-                    if (Strings.isNullOrEmpty(line) || line.startsWith("#")) {
-                        return true;
-                    }
-                    int fromPos = 0, toPos = 0;
-                    if ((toPos = line.startsWith("MD: ") ? 2 : line.startsWith("FD: ") ? 1 : 0) > 0) {
-                        String[] entries = line.substring(4).split(" ", 4);
-                        map.put(
-                            entries[fromPos].substring(entries[fromPos].lastIndexOf('/') + 1),
-                            entries[toPos].substring(entries[toPos].lastIndexOf('/') + 1)
-                        );
-                    }
-                    return true;
+                int fromPos = 0, toPos = 0;
+                if ((toPos = line.startsWith("MD: ") ? 2 : line.startsWith("FD: ") ? 1 : 0) > 0) {
+                    String[] entries = line.substring(4).split(" ", 4);
+                    map.put(
+                        entries[fromPos].substring(entries[fromPos].lastIndexOf('/') + 1),
+                        entries[toPos].substring(entries[toPos].lastIndexOf('/') + 1)
+                    );
                 }
-            });
+            }
         } catch (IOException ex) {
             RemappingReferenceMapper.logger.warn("Could not read input SRG file: {}", fileName);
             RemappingReferenceMapper.logger.catching(ex);

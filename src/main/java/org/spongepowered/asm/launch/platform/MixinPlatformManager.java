@@ -43,7 +43,6 @@ import org.spongepowered.asm.mixin.throwables.MixinError;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.service.ServiceVersionError;
 
-//import com.google.common.collect.ImmutableList;
 
 /**
  * Handler for platform-specific behaviour required in different mixin

@@ -59,10 +59,7 @@ import org.spongepowered.asm.service.IMixinService;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.VersionNumber;
 
-import com.google.common.base.Joiner;
-import com.google.common.base.Strings;
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableList.Builder;
+import org.spongepowered.asm.util.Strings;
 import com.google.gson.Gson;
 import com.google.gson.annotations.SerializedName;
 
@@ -765,7 +762,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
             return true;
         }
         
-        String strMissingFeatures = Joiner.on(", ").join(missingFeatures);
+        String strMissingFeatures = Strings.join(", ", missingFeatures);
         this.logger.warn("Mixin config {} requires features [{}] which are not available. The mixin config will not be applied.",
                 this.name, strMissingFeatures);
         
@@ -1189,7 +1186,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
             return Collections.<String>emptyList();
         }
 
-        Builder<String> list = ImmutableList.<String>builder();
+        List<String> list = new ArrayList<String>();
         for (List<String> classes : new List[] { this.mixinClasses, this.mixinClassesClient, this.mixinClassesServer} ) {
             if (classes != null) {
                 for (String className : classes) {
@@ -1197,7 +1194,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
                 }
             }
         }
-        return list.build();
+        return Collections.unmodifiableList(list);
     }
 
     /**

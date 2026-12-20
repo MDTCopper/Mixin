@@ -35,8 +35,8 @@ import java.util.Set;
 import org.spongepowered.asm.logging.ILogger;
 import org.spongepowered.asm.logging.LoggerAdapterConsole;
 
-import com.google.common.base.Joiner;
-import com.google.common.collect.ObjectArrays;
+import java.util.Arrays;
+import org.spongepowered.asm.util.Strings;
 
 /**
  * Provides access to the service layer which connects the mixin transformer to
@@ -94,7 +94,9 @@ public final class MixinService {
         synchronized void flush(ILogger logger) {
             for (LogEntry buffered : this.buffer) {
                 if (buffered.t != null) {
-                    logger.debug(buffered.message, ObjectArrays.concat(buffered.params, buffered.t));
+                    Object[] args = Arrays.copyOf(buffered.params, buffered.params.length + 1);
+                    args[buffered.params.length] = buffered.t;
+                    logger.debug(buffered.message, args);
                 } else {
                     logger.debug(buffered.message, buffered.params);
                 }
@@ -229,7 +231,7 @@ public final class MixinService {
         }
         
         String brokenServiceNote = brokenServiceCount == 0 ? "" : " and " + brokenServiceCount + " other invalid services.";
-        throw new ServiceNotAvailableError("No mixin host service is available. Services: " + Joiner.on(", ").join(badServices) + brokenServiceNote);
+        throw new ServiceNotAvailableError("No mixin host service is available. Services: " + Strings.join(", ", badServices) + brokenServiceNote);
     }
 
     /**

@@ -44,9 +44,7 @@ import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.asm.IAnnotationHandle;
 
-import com.google.common.base.Function;
-import com.google.common.base.Preconditions;
-import com.google.common.collect.Lists;
+import java.util.Objects;
 
 /**
  * Utility class for working with ASM annotations
@@ -61,7 +59,7 @@ public final class Annotations {
         private final AnnotationNode annotation;
         
         Handle(AnnotationNode annotation) {
-            Preconditions.checkNotNull(annotation, "annotation");
+            Objects.requireNonNull(annotation, "annotation");
             this.annotation = annotation;
         }
         
@@ -475,11 +473,11 @@ public final class Annotations {
         
         int foundNodes = nodes.size();
         if (foundNodes > 1) {
-            throw new IllegalArgumentException("Conflicting annotations found: " + Lists.transform(nodes, new Function<AnnotationNode, String>() {
-                @Override public String apply(AnnotationNode input) {
-                    return input.desc;
-                }
-            }));
+            List<String> descs = new ArrayList<String>(nodes.size());
+            for (AnnotationNode input : nodes) {
+                descs.add(input.desc);
+            }
+            throw new IllegalArgumentException("Conflicting annotations found: " + descs);
         }
     
         return foundNodes == 0 ? null : nodes.get(0);
@@ -528,7 +526,7 @@ public final class Annotations {
      */
     @SuppressWarnings("unchecked")
     public static <T> T getValue(AnnotationNode annotation, String key, Class<?> annotationClass) {
-        Preconditions.checkNotNull(annotationClass, "annotationClass cannot be null");
+        Objects.requireNonNull(annotationClass, "annotationClass cannot be null");
         T value = Annotations.getValue(annotation, key);
         if (value == null) {
             try {

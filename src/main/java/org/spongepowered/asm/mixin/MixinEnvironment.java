@@ -60,7 +60,7 @@ import org.spongepowered.asm.util.PrettyPrinter;
 import org.spongepowered.asm.util.asm.ASM;
 import org.spongepowered.asm.util.perf.Profiler;
 
-import com.google.common.collect.ImmutableList;
+import java.util.Arrays;
 
 /**
  * The mixin environment manages global state information for the mixin
@@ -97,11 +97,11 @@ public final class MixinEnvironment implements ITokenProvider {
         /**
          * All phases
          */
-        static final List<Phase> phases = ImmutableList.of(
+        static final List<Phase> phases = Collections.unmodifiableList(Arrays.asList(
             Phase.PREINIT,
             Phase.INIT,
             Phase.DEFAULT
-        );
+        ));
         
         /**
          * Phase ordinal

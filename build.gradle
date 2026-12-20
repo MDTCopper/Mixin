@@ -84,14 +84,12 @@ sourceSets {
 // *only* a module descriptor for the module we want to be able to compile against.
 potemkinModules {
     module 'com.google.gson'
-    module 'com.google.common'
 }
 
 // Project dependencies
 dependencies {
     def guava = 'com.google.guava:guava:21.0' // from mc1.12 onwards
     
-    implementation guava
     implementation 'com.google.code.gson:gson:2.2.4'
     if (Float.parseFloat(asmVersion.split("\\.")[0]) < 6) {
         implementation "org.ow2.asm:asm-debug-all:$asmVersion"

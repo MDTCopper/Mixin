@@ -37,11 +37,11 @@ import org.spongepowered.asm.service.IMixinService;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.logging.MessageRouter;
 
-import com.google.common.collect.Maps;
-import com.google.common.io.Closeables;
+import java.util.HashMap;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
+import java.io.IOException;
 
 /**
  * Stores runtime information allowing field, method and type references which
@@ -72,13 +72,13 @@ public final class ReferenceMapper implements IReferenceMapper, Serializable {
      * by the AP. Each entry is keyed by the owning mixin, with the value map
      * containing the actual remappings for each owner
      */
-    private final Map<String, Map<String, String>> mappings = Maps.newHashMap();
+    private final Map<String, Map<String, String>> mappings = new HashMap<String, Map<String, String>>();
     
     /**
      * All mapping sets, keyed by environment type, eg. "notch", "searge". The
      * format of each map within this map is the same as for {@link #mappings}
      */
-    private final Map<String, Map<String, Map<String, String>>> data = Maps.newHashMap();
+    private final Map<String, Map<String, Map<String, String>>> data = new HashMap<String, Map<String, Map<String, String>>>();
     
     /**
      * True if this refmap cannot be written. Only true for the
@@ -228,7 +228,7 @@ public final class ReferenceMapper implements IReferenceMapper, Serializable {
         if (context != null) {
             mappings = this.data.get(context);
             if (mappings == null) {
-                mappings = Maps.newHashMap();
+                mappings = new HashMap<String, Map<String, String>>();
                 this.data.put(context, mappings);
             }
         }
@@ -273,7 +273,7 @@ public final class ReferenceMapper implements IReferenceMapper, Serializable {
             MessageRouter.getMessager().printMessage(Kind.ERROR, String.format("Failed reading REFMAP JSON from %s: %s %s",
                     resourcePath, ex.getClass().getName(), ex.getMessage()));
         } finally {
-            Closeables.closeQuietly(reader);
+            if (reader != null) { try { reader.close(); } catch (IOException ignored) {} }
         }
         
         return ReferenceMapper.DEFAULT_MAPPER;

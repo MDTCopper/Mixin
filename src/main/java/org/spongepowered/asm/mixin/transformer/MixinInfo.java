@@ -77,9 +77,6 @@ import org.spongepowered.asm.util.asm.MethodNodeEx;
 import org.spongepowered.asm.util.perf.Profiler;
 import org.spongepowered.asm.util.perf.Profiler.Section;
 
-import com.google.common.base.Functions;
-import com.google.common.collect.Iterables;
-import com.google.common.collect.Lists;
 
 /**
  * Runtime information bundle about a mixin
@@ -899,7 +896,9 @@ class MixinInfo implements Comparable<MixinInfo>, IMixinInfo {
     void parseTargets() {
         try {
             this.targetClasses.addAll(this.readTargetClasses(this.declaredTargets));
-            this.targetClassNames.addAll(Lists.transform(this.targetClasses, Functions.toStringFunction()));
+            for (ClassInfo target : this.targetClasses) {
+                this.targetClassNames.add(target.toString());
+            }
         } catch (InvalidMixinException ex) {
             throw ex;
         } catch (Exception ex) {
@@ -978,7 +977,17 @@ class MixinInfo implements Comparable<MixinInfo>, IMixinInfo {
         if (publicTargets == null) {
             return privateTargets;
         }
-        return privateTargets == null ? publicTargets : Iterables.concat(publicTargets, privateTargets);
+        if (privateTargets == null) {
+            return publicTargets;
+        }
+        List<Object> combined = new ArrayList<Object>();
+        for (Object target : publicTargets) {
+            combined.add(target);
+        }
+        for (Object target : privateTargets) {
+            combined.add(target);
+        }
+        return combined;
     }
 
     /**
@@ -1227,7 +1236,11 @@ class MixinInfo implements Comparable<MixinInfo>, IMixinInfo {
      * Get the target class names as declared for this mixin
      */
     List<String> getDeclaredTargetClasses() {
-        return Collections.<String>unmodifiableList(Lists.transform(this.declaredTargets, Functions.toStringFunction()));
+        List<String> names = new ArrayList<String>(this.declaredTargets.size());
+        for (Object target : this.declaredTargets) {
+            names.add(target.toString());
+        }
+        return Collections.<String>unmodifiableList(names);
     }
     
     /**
