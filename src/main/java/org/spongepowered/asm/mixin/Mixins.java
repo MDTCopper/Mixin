@@ -63,7 +63,7 @@ public final class Mixins {
     /**
      * Configs which have already been registered
      */
-    private static final Set<Config> registeredConfigs = new HashSet<Config>();
+    private static final Set<Config> registeredConfigs = Collections.synchronizedSet(new HashSet<Config>());
     
     private Mixins() {}
     
@@ -128,7 +128,7 @@ public final class Mixins {
     }
 
     private static void registerConfiguration(Config config) {
-        if (config == null || Mixins.registeredConfigs.contains(config)) {
+        if (config == null || !Mixins.registeredConfigs.add(config)) {
             return;
         }
         
@@ -136,8 +136,10 @@ public final class Mixins {
         if (env != null) {
             env.registerConfig(config.getName());
         }
-        Mixins.getConfigs().add(config);
-        Mixins.registeredConfigs.add(config);
+        Set<Config> configs = Mixins.getConfigs();
+        synchronized (configs) {
+            configs.add(config);
+        }
         
         Config parent = config.getParent();
         if (parent != null) {
@@ -162,9 +164,12 @@ public final class Mixins {
      */
     public static int getUnvisitedCount() {
         int count = 0;
-        for (Config config : Mixins.getConfigs()) {
-            if (!config.isVisited()) {
-                count++;
+        Set<Config> configs = Mixins.getConfigs();
+        synchronized (configs) {
+            for (Config config : configs) {
+                if (!config.isVisited()) {
+                    count++;
+                }
             }
         }
         return count;
@@ -174,7 +179,7 @@ public final class Mixins {
      * Get current pending configs set, only configs which have yet to be
      * consumed are present in this set
      */
-    public static Set<Config> getConfigs() {
+    public static synchronized Set<Config> getConfigs() {
         Set<Config> mixinConfigs = GlobalProperties.<Set<Config>>get(Mixins.CONFIGS_KEY);
         if (mixinConfigs == null) {
             mixinConfigs = new LinkedHashSet<Config>();

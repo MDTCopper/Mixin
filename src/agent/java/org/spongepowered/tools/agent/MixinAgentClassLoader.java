@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.spongepowered.asm.logging.Level;
 import org.objectweb.asm.ClassWriter;
@@ -99,7 +100,7 @@ class MixinAgentClassLoader extends ClassLoader {
     /**
      * Mapping of mixin classes to their fake classes
      */
-    private Map<Class<?>, byte[]> mixins = new HashMap<Class<?>, byte[]>();
+    private Map<Class<?>, byte[]> mixins = new ConcurrentHashMap<Class<?>, byte[]>();
 
     /**
      * Mapping that keeps track of original bytecode for classes targeted by
@@ -178,6 +179,21 @@ class MixinAgentClassLoader extends ClassLoader {
             TargetKey key = new TargetKey(scope, name);
             if (this.targets.containsKey(key)) {
                 this.targets.put(key, bytecode);
+                return;
+            }
+            if (scope == null) {
+                TargetKey uniqueMatch = null;
+                for (TargetKey existing : this.targets.keySet()) {
+                    if (name.equals(existing.name)) {
+                        if (uniqueMatch != null) {
+                            return;
+                        }
+                        uniqueMatch = existing;
+                    }
+                }
+                if (uniqueMatch != null) {
+                    this.targets.put(uniqueMatch, bytecode);
+                }
             }
         }
     }
@@ -204,12 +220,16 @@ class MixinAgentClassLoader extends ClassLoader {
             if (direct != null) {
                 return direct;
             }
+            byte[] uniqueMatch = null;
             for (Map.Entry<TargetKey, byte[]> e : this.targets.entrySet()) {
                 if (name.equals(e.getKey().name)) {
-                    return e.getValue();
+                    if (uniqueMatch != null) {
+                        return null;
+                    }
+                    uniqueMatch = e.getValue();
                 }
             }
-            return null;
+            return uniqueMatch;
         }
     }
 

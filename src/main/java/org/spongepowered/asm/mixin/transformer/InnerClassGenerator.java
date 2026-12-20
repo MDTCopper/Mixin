@@ -27,7 +27,6 @@ package org.spongepowered.asm.mixin.transformer;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 
 import org.spongepowered.asm.logging.ILogger;
@@ -350,7 +349,7 @@ final class InnerClassGenerator implements IClassGenerator {
     BiMap<String, String> getInnerClasses(MixinInfo owner, String targetName) {
         BiMap<String, String> innerClasses = HashBiMap.<String, String>create();
         for (InnerClassInfo innerClass : this.innerClasses.values()) {
-            if (innerClass.getMixin() == owner && targetName.equals(innerClass.getTargetName()) && Objects.equals(innerClass.getTargetClass().getScope(), owner.getParent().getTargetScope())) {
+            if (innerClass.getMixin() == owner && targetName.equals(innerClass.getTargetName())) {
                 innerClasses.put(innerClass.getOriginalName(), innerClass.getName());
             }
         }

@@ -2033,8 +2033,13 @@ public final class ClassInfo {
         if (info == null || info == ClassInfo.MISSING) {
             info = new ClassInfo(classNode, scope);
             ClassInfo existing = ClassInfo.cache.putIfAbsent(key, info);
-            if (existing != null) {
+            if (existing != null && existing != ClassInfo.MISSING) {
                 info = existing;
+            } else if (existing == ClassInfo.MISSING && !ClassInfo.cache.replace(key, ClassInfo.MISSING, info)) {
+                ClassInfo raced = ClassInfo.cache.get(key);
+                if (raced != null && raced != ClassInfo.MISSING) {
+                    info = raced;
+                }
             }
         }
 
@@ -2100,8 +2105,11 @@ public final class ClassInfo {
                 ClassInfo existing = ClassInfo.cache.putIfAbsent(canonicalKey, info);
                 if (existing != null && existing != ClassInfo.MISSING) {
                     info = existing;
-                } else if (existing == ClassInfo.MISSING) {
-                    ClassInfo.cache.put(canonicalKey, info);
+                } else if (existing == ClassInfo.MISSING && !ClassInfo.cache.replace(canonicalKey, ClassInfo.MISSING, info)) {
+                    ClassInfo raced = ClassInfo.cache.get(canonicalKey);
+                    if (raced != null && raced != ClassInfo.MISSING) {
+                        info = raced;
+                    }
                 }
             }
         } catch (Exception ex) {
@@ -2111,9 +2119,11 @@ public final class ClassInfo {
             }
         }
 
-        ClassInfo.cache.put(lookupKey, info != null ? info : ClassInfo.MISSING);
         if (info != null) {
+            ClassInfo.cache.put(lookupKey, info);
             ClassInfo.logger.trace("Added class metadata for {} to metadata cache", className);
+        } else {
+            ClassInfo.cache.putIfAbsent(lookupKey, ClassInfo.MISSING);
         }
 
         return info;
@@ -2173,7 +2183,8 @@ public final class ClassInfo {
      */
     public static ClassInfo fromCache(String className) {
         Object rootScope = MixinScope.get();
-        return ClassInfo.cache.get(new ScopeKey(rootScope, className.replace('.', '/')));
+        ClassInfo info = ClassInfo.cache.get(new ScopeKey(rootScope, className.replace('.', '/')));
+        return info == ClassInfo.MISSING ? null : info;
     }
 
     /**

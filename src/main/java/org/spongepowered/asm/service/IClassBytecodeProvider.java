@@ -95,11 +95,11 @@ public interface IClassBytecodeProvider {
     }
 
     /**
-     * Retrieve a class node resolved from the given defining scope ({@code null} means root scope),
-     * together with the actual scope/container that owns the resolved class.
+     * Retrieve a class node resolved from the given defining scope ({@code null} defers to the
+     * active/root scope), together with the actual scope/container that owns the resolved class.
      *
      * @param name class name
-     * @param fromScope defining scope to resolve from, or {@code null} for root scope
+     * @param fromScope defining scope to resolve from, or {@code null} to defer to the active/root scope
      * @param runTransformers whether to run class transformers
      * @param readerFlags {@link org.objectweb.asm.ClassReader} flags
      * @return resolved class node paired with its owning scope

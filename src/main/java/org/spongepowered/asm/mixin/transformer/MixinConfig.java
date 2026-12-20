@@ -190,7 +190,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
     /**
      * Global list of mixin classes, so we can skip any duplicates
      */
-    private static final Set<ScopeKey> globalMixinList = new HashSet<ScopeKey>();
+    private static final Set<ScopeKey> globalMixinList = Collections.synchronizedSet(new HashSet<ScopeKey>());
     
     /**
      * Log even more things

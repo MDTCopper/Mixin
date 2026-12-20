@@ -46,7 +46,7 @@ import org.spongepowered.asm.service.MixinScope;
 class MixinCoprocessorSyntheticInner extends MixinCoprocessor {
 
     /**
-     * Synthetic inner classes in mixins (keyed by target scope + class name)
+     * Synthetic inner classes in mixins (keyed by source scope + class name)
      */
     private final Set<ScopeKey> syntheticInnerClasses = new HashSet<ScopeKey>();
 

@@ -59,6 +59,15 @@ public class MixinAgent implements IHotSwap {
     };
 
     /**
+     * Returns whether the current thread is inside {@code reApplyMixins}'s {@code redefineClasses} call.
+     *
+     * @return true if currently re-applying mixins via instrumentation
+     */
+    public static boolean isReApplying() {
+        return Boolean.TRUE.equals(MixinAgent.reApplying.get());
+    }
+
+    /**
      * Class file transformer that re-transforms mixin's target classes if the
      * mixin has been redefined.
      */
@@ -91,8 +100,9 @@ public class MixinAgent implements IHotSwap {
                 MixinAgent.log(Level.INFO, "Redefining class {}", className);
                 String dotName = className.replace('/', '.');
                 Object scope = MixinScope.get();
+                byte[] transformed = MixinAgent.this.classTransformer.transformClassBytes(null, dotName, classfileBuffer);
                 MixinAgent.classLoader.updateTargetClass(scope, dotName, classfileBuffer);
-                return MixinAgent.this.classTransformer.transformClassBytes(null, dotName, classfileBuffer);
+                return transformed;
             } catch (Throwable th) {
                 MixinAgent.log(Level.ERROR, "Error while re-transforming class {}", className, th);
                 return MixinAgent.ERROR_BYTECODE;
@@ -129,7 +139,13 @@ public class MixinAgent implements IHotSwap {
                     MixinAgent.log(Level.ERROR, "Target class {} bytecode is not registered", targetName);
                     return false;
                 }
+                Object activeScope = MixinScope.get();
+                boolean matched = false;
                 for (MixinAgentClassLoader.TargetEntry entry : entries) {
+                    if (activeScope != null && entry.scope != null && !activeScope.equals(entry.scope)) {
+                        continue;
+                    }
+                    matched = true;
                     Object prevScope = MixinScope.push(entry.scope);
                     try {
                         MixinAgent.log(Level.DEBUG, "Re-transforming target class {}", target);
@@ -147,6 +163,10 @@ public class MixinAgent implements IHotSwap {
                     } finally {
                         MixinScope.pop(prevScope);
                     }
+                }
+                if (!matched) {
+                    MixinAgent.log(Level.ERROR, "Target class {} is not registered in active scope", targetName);
+                    return false;
                 }
             }
             return true;
@@ -189,9 +209,11 @@ public class MixinAgent implements IHotSwap {
      */
     public MixinAgent(IMixinTransformer classTransformer) {
         this.classTransformer = classTransformer;
-        MixinAgent.agents.add(this);
-        if (MixinAgent.instrumentation != null) {
-            this.initTransformer();
+        synchronized (MixinAgent.class) {
+            MixinAgent.agents.add(this);
+            if (MixinAgent.instrumentation != null) {
+                this.initTransformer();
+            }
         }
     }
 
@@ -217,12 +239,14 @@ public class MixinAgent implements IHotSwap {
      * @param instrumentation Instance to use to redefine the mixins
      */
     public static void init(Instrumentation instrumentation) {
-        MixinAgent.instrumentation = instrumentation;
-        if (!MixinAgent.instrumentation.isRedefineClassesSupported()) {
-            MixinAgent.log(Level.ERROR, "The instrumentation doesn't support re-definition of classes");
-        }
-        for (MixinAgent agent : MixinAgent.agents) {
-            agent.initTransformer();
+        synchronized (MixinAgent.class) {
+            MixinAgent.instrumentation = instrumentation;
+            if (!MixinAgent.instrumentation.isRedefineClassesSupported()) {
+                MixinAgent.log(Level.ERROR, "The instrumentation doesn't support re-definition of classes");
+            }
+            for (MixinAgent agent : MixinAgent.agents) {
+                agent.initTransformer();
+            }
         }
     }
 

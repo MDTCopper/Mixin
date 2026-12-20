@@ -37,7 +37,7 @@ import org.spongepowered.asm.service.MixinScope;
 class MixinCoprocessorPassthrough extends MixinCoprocessor {
     
     /**
-     * Loadable classes within mixin packages (keyed by target scope + class name)
+     * Loadable classes within mixin packages (keyed by source scope + class name)
      */
     private final Set<ScopeKey> loadable = new HashSet<ScopeKey>();
 

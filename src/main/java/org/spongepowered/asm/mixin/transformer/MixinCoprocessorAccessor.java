@@ -62,7 +62,7 @@ class MixinCoprocessorAccessor extends MixinCoprocessor {
     protected final String sessionId;
 
     /**
-     * Accessor mixins (keyed by target scope + class name)
+     * Accessor mixins (keyed by source scope + class name)
      */
     private final Map<ScopeKey, MixinInfo> accessorMixins = new HashMap<ScopeKey, MixinInfo>();
     

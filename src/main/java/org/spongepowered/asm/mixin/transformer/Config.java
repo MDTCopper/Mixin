@@ -24,7 +24,7 @@
  */
 package org.spongepowered.asm.mixin.transformer;
 
-import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -50,7 +50,7 @@ public class Config {
     /**
      * All loaded configs, stored by name so that parents can be assigned
      */
-    private static final Map<ScopeKey, Config> allConfigs = new HashMap<ScopeKey, Config>(); 
+    private static final Map<ScopeKey, Config> allConfigs = new ConcurrentHashMap<ScopeKey, Config>(); 
 
     /**
      * Config name, used as identity for the purposes of {@link #equals}

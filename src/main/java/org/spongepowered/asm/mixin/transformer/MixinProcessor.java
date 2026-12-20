@@ -287,6 +287,8 @@ class MixinProcessor {
                 if (config.matchesScope(currentScope) && config.hasPendingMixinsFor(name)) {
                     ReEntrantTransformerError error = new ReEntrantTransformerError("Re-entrance error.");
                     MixinProcessor.logger.warn("Re-entrance detected during prepare phase, this will cause serious problems.", error);
+                    this.lock.pop();
+                    mixinTimer.end();
                     throw error;
                 }
             }
@@ -427,12 +429,16 @@ class MixinProcessor {
      * @param classNode New class
      * @return List of classes that need to be updated
      */
-    public List<String> reload(String mixinClass, ClassNode classNode) {
+    public synchronized List<String> reload(String mixinClass, ClassNode classNode) {
         if (this.lock.getDepth() > 0) {
             throw new MixinApplyError("Cannot reload mixin if re-entrant lock entered");
         }
+        Object activeScope = MixinScope.get();
         List<String> targets = new ArrayList<String>();
         for (MixinConfig config : this.configs) {
+            if (activeScope != null && !config.matchesScope(activeScope)) {
+                continue;
+            }
             Object prevScope = MixinScope.push(config.getTargetScope());
             try {
                 targets.addAll(config.reloadMixin(mixinClass, classNode));
@@ -498,26 +504,28 @@ class MixinProcessor {
      * @param environment Environment to query
      */
     private void selectConfigs(MixinEnvironment environment) {
-        for (Iterator<Config> iter = Mixins.getConfigs().iterator(); iter.hasNext();) {
-            Config handle = iter.next();
-            try {
-                MixinConfig config = handle.get();
-                if (config.select(environment)) {
-                    iter.remove();
-                    MixinProcessor.logger.log(this.verboseLoggingLevel, "Selecting config {}", config);
-                                Object prevScope = MixinScope.push(config.getTargetScope());
-                    try {
-                        config.onSelect();
-                    } finally {
-                        MixinScope.pop(prevScope);
+        Set<Config> configs = Mixins.getConfigs();
+        synchronized (configs) {
+            for (Iterator<Config> iter = configs.iterator(); iter.hasNext();) {
+                Config handle = iter.next();
+                try {
+                    MixinConfig config = handle.get();
+                    if (config.select(environment)) {
+                        iter.remove();
+                        MixinProcessor.logger.log(this.verboseLoggingLevel, "Selecting config {}", config);
+                        Object prevScope = MixinScope.push(config.getTargetScope());
+                        try {
+                            config.onSelect();
+                        } finally {
+                            MixinScope.pop(prevScope);
+                        }
+                        this.pendingConfigs.add(config);
                     }
-                    this.pendingConfigs.add(config);
+                } catch (Exception ex) {
+                    MixinProcessor.logger.warn(String.format("Failed to select mixin config: %s", handle), ex);
                 }
-            } catch (Exception ex) {
-                MixinProcessor.logger.warn(String.format("Failed to select mixin config: %s", handle), ex);
             }
         }
-        
         Collections.sort(this.pendingConfigs);
     }
 
@@ -572,7 +580,7 @@ class MixinProcessor {
             
             Set<String> otherTargets = new HashSet<String>();
             for (MixinConfig otherConfig : this.pendingConfigs) {
-                if (!otherConfig.equals(config) && Objects.equals(otherConfig.getTargetScope(), config.getTargetScope())) {
+                if (!otherConfig.equals(config) && (otherConfig.matchesScope(config.getTargetScope()) || config.matchesScope(otherConfig.getTargetScope()))) {
                     otherTargets.addAll(otherConfig.getTargets());
                 }
             }
