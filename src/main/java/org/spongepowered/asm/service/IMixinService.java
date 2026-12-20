@@ -202,4 +202,14 @@ public interface IMixinService {
      */
     public abstract ILogger getLogger(final String name);
 
+    /**
+     * Returns a display/directory name for the given container scope handle.
+     *
+     * @param scope active scope handle from {@link MixinScope#get()}, or {@code null}
+     * @return scope name, or {@code null} if unscoped
+     */
+    public default String getScopeName(Object scope) {
+        return scope != null ? scope.toString() : null;
+    }
+
 }

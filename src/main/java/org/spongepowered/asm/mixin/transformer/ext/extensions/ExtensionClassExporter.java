@@ -37,6 +37,7 @@ import org.spongepowered.asm.mixin.MixinEnvironment.Option;
 import org.spongepowered.asm.mixin.transformer.ext.IDecompiler;
 import org.spongepowered.asm.mixin.transformer.ext.IExtension;
 import org.spongepowered.asm.mixin.transformer.ext.ITargetClassContext;
+import org.spongepowered.asm.service.MixinScope;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.transformers.MixinClassWriter;
 import org.spongepowered.asm.util.Constants;
@@ -154,7 +155,15 @@ public class ExtensionClassExporter implements IExtension {
      * @return written file
      */
     public File dumpClass(String fileName, ClassNode classNode) {
-        File outputFile = new File(this.classExportDir, fileName + ".class");
+        File targetDir = this.classExportDir;
+        Object scope = MixinScope.get();
+        if (scope != null) {
+            String scopeName = MixinService.getService().getScopeName(scope);
+            if (scopeName != null && !scopeName.isEmpty()) {
+                targetDir = new File(targetDir, scopeName.replace(':', '-').replace('/', '-').replace('\\', '-'));
+            }
+        }
+        File outputFile = new File(targetDir, fileName + ".class");
         outputFile.getParentFile().mkdirs();
         try {
             byte[] bytecode = ExtensionClassExporter.getClassBytes(classNode, true);
