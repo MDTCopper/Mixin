@@ -32,6 +32,8 @@ import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Set;
 
 import org.spongepowered.asm.logging.Level;
@@ -57,6 +59,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.transformer.ClassInfo.Member.Type;
 import org.spongepowered.asm.mixin.transformer.MixinInfo.MixinClassNode;
+import org.spongepowered.asm.service.IClassBytecodeProvider;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.Annotations;
 import org.spongepowered.asm.util.Bytecode;
@@ -673,13 +676,18 @@ public final class ClassInfo {
      * Loading and parsing classes is expensive, so keep a cache of all the
      * information we generate
      */
-    private static final Map<String, ClassInfo> cache = new HashMap<String, ClassInfo>();
+    private static final Map<ScopeKey, ClassInfo> cache = new ConcurrentHashMap<ScopeKey, ClassInfo>();
 
     private static final ClassInfo OBJECT = new ClassInfo();
 
     static {
-        ClassInfo.cache.put(ClassInfo.JAVA_LANG_OBJECT, ClassInfo.OBJECT);
+        ClassInfo.cache.put(new ScopeKey(null, ClassInfo.JAVA_LANG_OBJECT), ClassInfo.OBJECT);
     }
+
+    /**
+     * Opaque defining container/scope handle (null for java/lang/Object or flat classpath)
+     */
+    private final Object scope;
 
     /**
      * Class name (binary name)
@@ -794,6 +802,7 @@ public final class ClassInfo {
      * Private constructor used to initialise the ClassInfo for {@link Object}
      */
     private ClassInfo() {
+        this.scope = null;
         this.name = ClassInfo.JAVA_LANG_OBJECT;
         this.superName = null;
         this.outerName = null;
@@ -830,9 +839,10 @@ public final class ClassInfo {
      *
      * @param classNode Class node to inspect
      */
-    private ClassInfo(ClassNode classNode) {
+    private ClassInfo(ClassNode classNode, Object scope) {
         Section timer = ClassInfo.profiler.begin(Profiler.ROOT, "class.meta");
         try {
+            this.scope = scope;
             this.name = classNode.name;
             this.superName = classNode.superName != null ? classNode.superName : ClassInfo.JAVA_LANG_OBJECT;
             this.initialisers = new HashSet<Method>();
@@ -985,7 +995,7 @@ public final class ClassInfo {
         
         ClassInfo outer = this;
         while (outer != null && outer.outerName != null) {
-            outer = ClassInfo.forName(outer.outerName);
+            outer = ClassInfo.forName(outer.outerName, outer.scope);
             if (outer != null && !outer.isPublic()) {
                 return false;
             }
@@ -1069,6 +1079,14 @@ public final class ClassInfo {
     public String getName() {
         return this.name;
     }
+
+    public Object getScope() {
+        return this.scope;
+    }
+
+    public boolean isObject() {
+        return this == ClassInfo.OBJECT;
+    }
     
     /**
      * Get the class name (java format)
@@ -1105,7 +1123,7 @@ public final class ClassInfo {
      */
     public ClassInfo getSuperClass() {
         if (this.superClass == null && this.superName != null) {
-            this.superClass = ClassInfo.forName(this.superName);
+            this.superClass = ClassInfo.forName(this.superName, this.scope);
         }
 
         return this.superClass;
@@ -1124,7 +1142,7 @@ public final class ClassInfo {
      */
     public ClassInfo getOuterClass() {
         if (this.outerClass == null && this.outerName != null) {
-            this.outerClass = ClassInfo.forName(this.outerName);
+            this.outerClass = ClassInfo.forName(this.outerName, this.scope);
         }
 
         return this.outerClass;
@@ -1163,7 +1181,7 @@ public final class ClassInfo {
      */
     public ClassInfo resolveNestHost() {
         if (!Strings.isNullOrEmpty(this.nestHost)) {
-            return ClassInfo.forName(this.nestHost);
+            return ClassInfo.forName(this.nestHost, this.scope);
         }
         return this;
     }
@@ -1247,7 +1265,10 @@ public final class ClassInfo {
         }
 
         for (String iface : this.interfaces) {
-            ClassInfo.forName(iface).addMethodsRecursive(methods, includeMixins);
+            ClassInfo ifaceInfo = ClassInfo.forName(iface, this.scope);
+            if (ifaceInfo != null) {
+                ifaceInfo.addMethodsRecursive(methods, includeMixins);
+            }
         }
 
         return this.getSuperClass();
@@ -1371,7 +1392,8 @@ public final class ClassInfo {
             return true;
         }
         
-        return this.findSuperClass(superClass.name, traversal, includeInterfaces) != null;
+        ClassInfo found = this.findSuperClass(superClass.name, traversal, includeInterfaces);
+        return found != null && found.equals(superClass);
     }
 
     /**
@@ -1459,7 +1481,10 @@ public final class ClassInfo {
 
     private ClassInfo findInterface(String superClass) {
         for (String ifaceName : this.getInterfaces()) {
-            ClassInfo iface = ClassInfo.forName(ifaceName);
+            ClassInfo iface = ClassInfo.forName(ifaceName, this.scope);
+            if (iface == null) {
+                continue;
+            }
             if (superClass.equals(ifaceName)) {
                 return iface;
             }
@@ -1801,7 +1826,7 @@ public final class ClassInfo {
         
         if (type == Type.METHOD && (this.isInterface || MixinEnvironment.getCompatibilityLevel().supports(LanguageFeatures.METHODS_IN_INTERFACES))) {
             for (String implemented : this.interfaces) {
-                ClassInfo iface = ClassInfo.forName(implemented);
+                ClassInfo iface = ClassInfo.forName(implemented, this.scope);
                 if (iface == null) {
                     ClassInfo.logger.debug("Failed to resolve declared interface {} on {}", implemented, this.name);
                     continue;
@@ -1960,7 +1985,8 @@ public final class ClassInfo {
         if (!(other instanceof ClassInfo)) {
             return false;
         }
-        return ((ClassInfo)other).name.equals(this.name);
+        ClassInfo o = (ClassInfo)other;
+        return o.name.equals(this.name) && Objects.equals(this.scope, o.scope);
     }
 
     /* (non-Javadoc)
@@ -1968,7 +1994,7 @@ public final class ClassInfo {
      */
     @Override
     public int hashCode() {
-        return this.name.hashCode();
+        return Objects.hash(this.name, this.scope);
     }
 
     /**
@@ -1981,10 +2007,19 @@ public final class ClassInfo {
      * @return ClassInfo instance for the supplied classNode
      */
     static ClassInfo fromClassNode(ClassNode classNode) {
-        ClassInfo info = ClassInfo.cache.get(classNode.name);
+        Object rootScope = MixinService.getService().getBytecodeProvider().getRootScope();
+        return ClassInfo.fromClassNode(classNode, rootScope);
+    }
+
+    static ClassInfo fromClassNode(ClassNode classNode, Object scope) {
+        ScopeKey key = new ScopeKey(scope, classNode.name);
+        ClassInfo info = ClassInfo.cache.get(key);
         if (info == null) {
-            info = new ClassInfo(classNode);
-            ClassInfo.cache.put(classNode.name, info);
+            info = new ClassInfo(classNode, scope);
+            ClassInfo existing = ClassInfo.cache.putIfAbsent(key, info);
+            if (existing != null) {
+                info = existing;
+            }
         }
 
         return info;
@@ -1999,22 +2034,60 @@ public final class ClassInfo {
      *      name cannot be resolved for some reason
      */
     public static ClassInfo forName(String className) {
-        className = className.replace('.', '/');
+        Object rootScope = MixinService.getService().getBytecodeProvider().getRootScope();
+        return ClassInfo.forName(className, rootScope, false);
+    }
 
-        ClassInfo info = ClassInfo.cache.get(className);
-        if (info == null) {
-            try {
-                int flags = MixinEnvironment.getCurrentEnvironment().getOption(Option.CLASSREADER_EXPAND_FRAMES) ? ClassReader.EXPAND_FRAMES : 0;
-                ClassNode classNode = MixinService.getService().getBytecodeProvider().getClassNode(className, true, flags);
-                info = new ClassInfo(classNode);
-            } catch (Exception ex) {
+    /**
+     * Quiet variant of {@link #forName(String)} that does not emit a warning on ClassNotFoundException.
+     */
+    public static ClassInfo forNameQuiet(String className) {
+        Object rootScope = MixinService.getService().getBytecodeProvider().getRootScope();
+        return ClassInfo.forName(className, rootScope, true);
+    }
+
+    /**
+     * Return a ClassInfo for the specified class name resolved within {@code fromScope}.
+     */
+    public static ClassInfo forName(String className, Object fromScope) {
+        return ClassInfo.forName(className, fromScope, false);
+    }
+
+    private static ClassInfo forName(String className, Object fromScope, boolean quiet) {
+        className = className.replace('.', '/');
+        if (ClassInfo.JAVA_LANG_OBJECT.equals(className)) {
+            return ClassInfo.OBJECT;
+        }
+
+        ScopeKey lookupKey = new ScopeKey(fromScope, className);
+        ClassInfo cached = ClassInfo.cache.get(lookupKey);
+        if (cached != null) {
+            return cached;
+        }
+
+        ClassInfo info = null;
+        try {
+            int flags = MixinEnvironment.getCurrentEnvironment().getOption(Option.CLASSREADER_EXPAND_FRAMES) ? ClassReader.EXPAND_FRAMES : 0;
+            IClassBytecodeProvider provider = MixinService.getService().getBytecodeProvider();
+            IClassBytecodeProvider.ScopedClassNode scoped = provider.getScopedClassNode(className, fromScope, true, flags);
+            ScopeKey canonicalKey = new ScopeKey(scoped.scope, className);
+            info = ClassInfo.cache.get(canonicalKey);
+            if (info == null) {
+                info = new ClassInfo(scoped.node, scoped.scope);
+                ClassInfo existing = ClassInfo.cache.putIfAbsent(canonicalKey, info);
+                if (existing != null) {
+                    info = existing;
+                }
+            }
+        } catch (Exception ex) {
+            if (!quiet) {
                 ClassInfo.logger.catching(Level.TRACE, ex);
                 ClassInfo.logger.warn("Error loading class: {} ({}: {})", className, ex.getClass().getName(), ex.getMessage());
-//                ex.printStackTrace();
             }
+        }
 
-            // Put null in the cache if load failed
-            ClassInfo.cache.put(className, info);
+        if (info != null) {
+            ClassInfo.cache.put(lookupKey, info);
             ClassInfo.logger.trace("Added class metadata for {} to metadata cache", className);
         }
 
@@ -2074,7 +2147,8 @@ public final class ClassInfo {
      *      class does not have an entry in the cache
      */
     public static ClassInfo fromCache(String className) {
-        return ClassInfo.cache.get(className.replace('.', '/'));
+        Object rootScope = MixinService.getService().getBytecodeProvider().getRootScope();
+        return ClassInfo.cache.get(new ScopeKey(rootScope, className.replace('.', '/')));
     }
 
     /**

@@ -26,6 +26,7 @@ package org.spongepowered.asm.mixin.transformer;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 
 import org.spongepowered.asm.logging.ILogger;
 import org.spongepowered.asm.launch.MixinInitialisationError;
@@ -49,7 +50,7 @@ public class Config {
     /**
      * All loaded configs, stored by name so that parents can be assigned
      */
-    private static final Map<String, Config> allConfigs = new HashMap<String, Config>(); 
+    private static final Map<ScopeKey, Config> allConfigs = new HashMap<ScopeKey, Config>(); 
 
     /**
      * Config name, used as identity for the purposes of {@link #equals}
@@ -119,7 +120,7 @@ public class Config {
      */
     @Override
     public boolean equals(Object obj) {
-        return obj instanceof Config && this.name.equals(((Config)obj).name);
+        return obj instanceof Config && this.name.equals(((Config)obj).name) && Objects.equals(this.config.getTargetScope(), ((Config)obj).config.getTargetScope());
     }
     
     /* (non-Javadoc)
@@ -127,22 +128,9 @@ public class Config {
      */
     @Override
     public int hashCode() {
-        return this.name.hashCode();
+        return Objects.hash(this.name, this.config.getTargetScope());
     }
 
-//    /**
-//     * Factory method, create a config from the specified config file and fail
-//     * over to the specified environment if no selector is present in the config
-//     * 
-//     * @param configFile config resource
-//     * @param outer failover environment
-//     * @return new config or null if invalid config version
-//     */
-//    @Deprecated
-//    public static Config create(String configFile, MixinEnvironment outer) {
-//        return Config.create(configFile, outer, null);
-//    }
-    
     /**
      * Factory method, create a config from the specified config file and fail
      * over to the specified environment if no selector is present in the config
@@ -154,15 +142,24 @@ public class Config {
      */
     @Deprecated
     public static Config create(String configFile, MixinEnvironment outer, IMixinConfigSource source) {
-        Config config = Config.allConfigs.get(configFile);
+        return Config.create(configFile, outer, source, null);
+    }
+
+    /**
+     * Factory method, create a config bound to an optional target container scope.
+     */
+    @Deprecated
+    public static Config create(String configFile, MixinEnvironment outer, IMixinConfigSource source, Object targetScope) {
+        ScopeKey key = new ScopeKey(targetScope, configFile);
+        Config config = Config.allConfigs.get(key);
         if (config != null) {
             return config;
         }
         
         try {
-            config = MixinConfig.create(configFile, outer, source);
+            config = MixinConfig.create(configFile, outer, source, targetScope);
             if (config != null) {
-                Config.allConfigs.put(config.getName(), config);
+                Config.allConfigs.put(key, config);
             }
         } catch (Exception ex) {
             throw new MixinInitialisationError("Error initialising mixin config " + configFile, ex);
@@ -176,7 +173,7 @@ public class Config {
         if (!Strings.isNullOrEmpty(parent)) {
             Config parentConfig;
             try {
-                parentConfig = Config.create(parent, outer, source);
+                parentConfig = Config.create(parent, outer, source, targetScope);
                 if (parentConfig != null) {
                     if (!config.get().assignParent(parentConfig)) {
                         config = null;
@@ -193,16 +190,6 @@ public class Config {
         return config;
     }
 
-//    /**
-//     * Factory method, create a config from the specified config resource
-//     * 
-//     * @param configFile config resource
-//     * @return new config or null if invalid config version 
-//     */
-//    public static Config create(String configFile) {
-//        return Config.create(configFile, (IMixinConfigSource)null);
-//    }
-    
     /**
      * Factory method, create a config from the specified config resource
      * 
@@ -211,7 +198,7 @@ public class Config {
      * @return new config or null if invalid config version 
      */
     public static Config create(String configFile, IMixinConfigSource source) {
-        return MixinConfig.create(configFile, MixinEnvironment.getDefaultEnvironment(), source);
+        return MixinConfig.create(configFile, MixinEnvironment.getDefaultEnvironment(), source, null);
     }
 
 }

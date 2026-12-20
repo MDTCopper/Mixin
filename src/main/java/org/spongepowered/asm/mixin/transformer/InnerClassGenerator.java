@@ -27,6 +27,7 @@ package org.spongepowered.asm.mixin.transformer;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.spongepowered.asm.logging.ILogger;
@@ -279,12 +280,12 @@ final class InnerClassGenerator implements IClassGenerator {
      * Mapping of target class context ids to generated inner class names, used
      * so we don't accidentally conform the same class twice.
      */
-    private final Map<String, String> innerClassNames = new HashMap<String, String>();
+    private final Map<ScopeKey, String> innerClassNames = new HashMap<ScopeKey, String>();
 
     /**
      * Mapping of generated class names to the respective inner class info
      */
-    private final Map<String, InnerClassInfo> innerClasses = new HashMap<String, InnerClassInfo>();
+    private final Map<ScopeKey, InnerClassInfo> innerClasses = new HashMap<ScopeKey, InnerClassInfo>();
     
     /**
      * Coprocessor which handles merging nest members into nest hosts which may
@@ -319,7 +320,8 @@ final class InnerClassGenerator implements IClassGenerator {
      * @param innerClassName Original inner class name
      */
     void registerInnerClass(MixinInfo owner, ClassInfo targetClass, String innerClassName) {
-        String coordinate = String.format("%s:%s:%s", owner, innerClassName, targetClass.getName());
+        Object scope = targetClass.getScope();
+        ScopeKey coordinate = new ScopeKey(scope, String.format("%s:%s:%s", owner, innerClassName, targetClass.getName()));
         String uniqueName = this.innerClassNames.get(coordinate);
         if (uniqueName != null) {
             return;
@@ -328,11 +330,11 @@ final class InnerClassGenerator implements IClassGenerator {
         ClassInfo nestHost = targetClass.resolveNestHost();
         InnerClassInfo info = new InnerClassInfo(owner, targetClass, nestHost, innerClassName, uniqueName, owner);
         this.innerClassNames.put(coordinate, uniqueName);
-        this.innerClasses.put(uniqueName, info);
+        this.innerClasses.put(new ScopeKey(scope, uniqueName), info);
         this.registry.accept(info);
         InnerClassGenerator.logger.debug("Inner class {} in {} on {} gets unique name {}",
                 innerClassName, owner.getClassRef(), targetClass, uniqueName);
-        this.nestHostCoprocessor.registerNestMember(nestHost.getClassName(), uniqueName);
+        this.nestHostCoprocessor.registerNestMember(nestHost.getScope(), nestHost.getClassName(), uniqueName);
     }
 
     /**
@@ -347,7 +349,7 @@ final class InnerClassGenerator implements IClassGenerator {
     BiMap<String, String> getInnerClasses(MixinInfo owner, String targetName) {
         BiMap<String, String> innerClasses = HashBiMap.<String, String>create();
         for (InnerClassInfo innerClass : this.innerClasses.values()) {
-            if (innerClass.getMixin() == owner && targetName.equals(innerClass.getTargetName())) {
+            if (innerClass.getMixin() == owner && targetName.equals(innerClass.getTargetName()) && Objects.equals(innerClass.getTargetClass().getScope(), owner.getParent().getTargetScope())) {
                 innerClasses.put(innerClass.getOriginalName(), innerClass.getName());
             }
         }
@@ -361,7 +363,11 @@ final class InnerClassGenerator implements IClassGenerator {
     @Override
     public boolean generate(String name, ClassNode classNode) {
         String ref = name.replace('.', '/');
-        InnerClassInfo info = this.innerClasses.get(ref);
+        Object scope = MixinService.getService().getBytecodeProvider().getRootScope();
+        InnerClassInfo info = this.innerClasses.get(new ScopeKey(scope, ref));
+        if (info == null && scope != null) {
+            info = this.innerClasses.get(new ScopeKey(null, ref));
+        }
         if (info == null) {
             return false;
         }

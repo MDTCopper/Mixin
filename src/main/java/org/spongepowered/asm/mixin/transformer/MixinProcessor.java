@@ -58,6 +58,7 @@ import org.spongepowered.asm.mixin.transformer.throwables.IllegalClassLoadError;
 import org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException;
 import org.spongepowered.asm.mixin.transformer.throwables.MixinTransformerError;
 import org.spongepowered.asm.mixin.transformer.throwables.ReEntrantTransformerError;
+import org.spongepowered.asm.service.IClassBytecodeProvider;
 import org.spongepowered.asm.service.IMixinAuditTrail;
 import org.spongepowered.asm.service.IMixinService;
 import org.spongepowered.asm.service.MixinService;
@@ -240,20 +241,23 @@ class MixinProcessor {
      * @param environment current environment
      */
     public void audit(MixinEnvironment environment) {
-        Set<String> unhandled = new HashSet<String>();
-        
-        for (MixinConfig config : this.configs) {
-            unhandled.addAll(config.getUnhandledTargets());
-        }
-
         ILogger auditLogger = MixinService.getService().getLogger("mixin.audit");
+        IClassBytecodeProvider provider = this.service.getBytecodeProvider();
 
-        for (String target : unhandled) {
+        for (MixinConfig config : this.configs) {
+            Set<String> unhandled = new HashSet<String>(config.getUnhandledTargets());
+            Object prevScope = provider.pushRootScope(config.getTargetScope());
             try {
-                auditLogger.info("Force-loading class {}", target);
-                this.service.getClassProvider().findClass(target, true);
-            } catch (ClassNotFoundException ex) {
-                auditLogger.error("Could not force-load " + target, ex);
+                for (String target : unhandled) {
+                    try {
+                        auditLogger.info("Force-loading class {}", target);
+                        this.service.getClassProvider().findClass(target, true);
+                    } catch (ClassNotFoundException ex) {
+                        auditLogger.error("Could not force-load " + target, ex);
+                    }
+                }
+            } finally {
+                provider.popRootScope(prevScope);
             }
         }
         
@@ -277,9 +281,11 @@ class MixinProcessor {
         boolean locked = this.lock.push().check();
         Section mixinTimer = this.profiler.begin("mixin");
 
+        Object currentScope = this.service.getBytecodeProvider().getRootScope();
+
         if (locked) {
             for (MixinConfig config : this.pendingConfigs) {
-                if (config.hasPendingMixinsFor(name)) {
+                if (config.matchesScope(currentScope) && config.hasPendingMixinsFor(name)) {
                     ReEntrantTransformerError error = new ReEntrantTransformerError("Re-entrance error.");
                     MixinProcessor.logger.warn("Re-entrance detected during prepare phase, this will cause serious problems.", error);
                     throw error;
@@ -315,7 +321,7 @@ class MixinProcessor {
             MixinConfig packageOwnedByConfig = null;
             
             for (MixinConfig config : this.configs) {
-                if (config.packageMatch(name)) {
+                if (config.matchesScope(currentScope) && config.packageMatch(name)) {
                     int packageLen = packageOwnedByConfig != null ? packageOwnedByConfig.getMixinPackage().length() : 0;
                     if (config.getMixinPackage().length() > packageLen) {
                         packageOwnedByConfig = config;
@@ -336,7 +342,7 @@ class MixinProcessor {
 
             SortedSet<MixinInfo> mixins = null;
             for (MixinConfig config : this.configs) {
-                if (config.hasMixinsFor(name)) {
+                if (config.matchesScope(currentScope) && config.hasMixinsFor(name)) {
                     if (mixins == null) {
                         mixins = new TreeSet<MixinInfo>();
                     }
@@ -426,9 +432,15 @@ class MixinProcessor {
         if (this.lock.getDepth() > 0) {
             throw new MixinApplyError("Cannot reload mixin if re-entrant lock entered");
         }
+        IClassBytecodeProvider provider = this.service.getBytecodeProvider();
         List<String> targets = new ArrayList<String>();
         for (MixinConfig config : this.configs) {
-            targets.addAll(config.reloadMixin(mixinClass, classNode));
+            Object prevScope = provider.pushRootScope(config.getTargetScope());
+            try {
+                targets.addAll(config.reloadMixin(mixinClass, classNode));
+            } finally {
+                provider.popRootScope(prevScope);
+            }
         }
         return targets;
     }
@@ -440,7 +452,7 @@ class MixinProcessor {
         }
         
         int unvisitedCount = Mixins.getUnvisitedCount();
-        if (unvisitedCount > 0 && this.transformedCount == 0) {
+        if (unvisitedCount > 0) {
             this.select(environment);
         }
     }
@@ -495,7 +507,13 @@ class MixinProcessor {
                 if (config.select(environment)) {
                     iter.remove();
                     MixinProcessor.logger.log(this.verboseLoggingLevel, "Selecting config {}", config);
-                    config.onSelect();
+                    IClassBytecodeProvider provider = this.service.getBytecodeProvider();
+                    Object prevScope = provider.pushRootScope(config.getTargetScope());
+                    try {
+                        config.onSelect();
+                    } finally {
+                        provider.popRootScope(prevScope);
+                    }
                     this.pendingConfigs.add(config);
                 }
             } catch (Exception ex) {
@@ -533,7 +551,9 @@ class MixinProcessor {
             }
         }
         
+        IClassBytecodeProvider provider = this.service.getBytecodeProvider();
         for (MixinConfig config : this.pendingConfigs) {
+            Object prevScope = provider.pushRootScope(config.getTargetScope());
             try {
                 MixinProcessor.logger.log(this.verboseLoggingLevel, "Preparing {} ({})", config, config.getDeclaredMixinCount());
                 config.prepare(extensions);
@@ -543,6 +563,8 @@ class MixinProcessor {
             } catch (Exception ex) {
                 String message = ex.getMessage();
                 MixinProcessor.logger.error("Error encountered whilst initialising mixin config '" + config.getName() + "': " + message, ex);
+            } finally {
+                provider.popRootScope(prevScope);
             }
         }
         
@@ -554,15 +576,21 @@ class MixinProcessor {
             
             Set<String> otherTargets = new HashSet<String>();
             for (MixinConfig otherConfig : this.pendingConfigs) {
-                if (!otherConfig.equals(config)) {
+                if (!otherConfig.equals(config) && Objects.equals(otherConfig.getTargetScope(), config.getTargetScope())) {
                     otherTargets.addAll(otherConfig.getTargets());
                 }
             }
             
-            plugin.acceptTargets(config.getTargetsSet(), Collections.<String>unmodifiableSet(otherTargets));
+            Object prevScope = provider.pushRootScope(config.getTargetScope());
+            try {
+                plugin.acceptTargets(config.getTargetsSet(), Collections.<String>unmodifiableSet(otherTargets));
+            } finally {
+                provider.popRootScope(prevScope);
+            }
         }
 
         for (MixinConfig config : this.pendingConfigs) {
+            Object prevScope = provider.pushRootScope(config.getTargetScope());
             try {
                 config.postInitialise(this.extensions);
             } catch (InvalidMixinException ex) {
@@ -570,6 +598,8 @@ class MixinProcessor {
             } catch (Exception ex) {
                 String message = ex.getMessage();
                 MixinProcessor.logger.error("Error encountered during mixin config postInit step'" + config.getName() + "': " + message, ex);
+            } finally {
+                provider.popRootScope(prevScope);
             }
         }
         

@@ -63,18 +63,9 @@ public final class Mixins {
     /**
      * Names of configs which have already been registered
      */
-    private static final Set<String> registeredConfigs = new HashSet<String>();
+    private static final Set<Config> registeredConfigs = new HashSet<Config>();
     
     private Mixins() {}
-    
-//    /**
-//     * Add multiple configurations
-//     * 
-//     * @param configFiles config resources to add
-//     */
-//    public static void addConfigurations(String... configFiles) {
-//        Mixins.addConfigurations(configFiles, null);
-//    }
     
     /**
      * Add multiple configurations
@@ -85,7 +76,7 @@ public final class Mixins {
     public static void addConfigurations(String[] configFiles, IMixinConfigSource source) {
         MixinEnvironment fallback = MixinEnvironment.getDefaultEnvironment();
         for (String configFile : configFiles) {
-            Mixins.createConfiguration(configFile, fallback, source);
+            Mixins.createConfiguration(configFile, fallback, source, null);
         }
     }
     
@@ -95,7 +86,17 @@ public final class Mixins {
      * @param configFile path to configuration resource
      */
     public static void addConfiguration(String configFile) {
-        Mixins.createConfiguration(configFile, null, null);
+        Mixins.createConfiguration(configFile, null, null, null);
+    }
+
+    /**
+     * Add a mixin configuration resource bound to a specific target container scope.
+     *
+     * @param configFile path to configuration resource
+     * @param targetScope opaque target container scope, or {@code null} for unscoped
+     */
+    public static void addConfiguration(String configFile, Object targetScope) {
+        Mixins.createConfiguration(configFile, null, null, targetScope);
     }
     
     /**
@@ -105,20 +106,20 @@ public final class Mixins {
      * @param source source of the configuration resource
      */
     public static void addConfiguration(String configFile, IMixinConfigSource source) {
-        Mixins.createConfiguration(configFile, MixinEnvironment.getDefaultEnvironment(), source);
+        Mixins.createConfiguration(configFile, MixinEnvironment.getDefaultEnvironment(), source, null);
     }
     
     @Deprecated
     static void addConfiguration(String configFile, MixinEnvironment fallback) {
-        Mixins.createConfiguration(configFile, fallback, null);
+        Mixins.createConfiguration(configFile, fallback, null, null);
     }
 
     @SuppressWarnings("deprecation")
-    private static void createConfiguration(String configFile, MixinEnvironment fallback, IMixinConfigSource source) {
+    private static void createConfiguration(String configFile, MixinEnvironment fallback, IMixinConfigSource source, Object targetScope) {
         Config config = null;
         
         try {
-            config = Config.create(configFile, fallback, source);
+            config = Config.create(configFile, fallback, source, targetScope);
         } catch (Exception ex) {
             Mixins.logger.error("Error encountered reading mixin config " + configFile + ": " + ex.getClass().getName() + " " + ex.getMessage(), ex);
         }
@@ -127,7 +128,7 @@ public final class Mixins {
     }
 
     private static void registerConfiguration(Config config) {
-        if (config == null || Mixins.registeredConfigs.contains(config.getName())) {
+        if (config == null || Mixins.registeredConfigs.contains(config)) {
             return;
         }
         
@@ -136,7 +137,7 @@ public final class Mixins {
             env.registerConfig(config.getName());
         }
         Mixins.getConfigs().add(config);
-        Mixins.registeredConfigs.add(config.getName());
+        Mixins.registeredConfigs.add(config);
         
         Config parent = config.getParent();
         if (parent != null) {
@@ -145,17 +146,7 @@ public final class Mixins {
     }
     
     /**
-     * Get the number of "unvisited" configurations available. This is the
-     * number of configurations which have been added since the last selection
-     * attempt.
-     * 
-     * <p>If the transformer has already entered a phase but no mixins have yet
-     * been applied, it is safe to visit any additional configs which were
-     * registered in the mean time and may wish to apply to the current phase.
-     * This is particularly true during the PREINIT phase, which by necessity
-     * must start as soon as the first class is transformed after bootstrapping,
-     * but may not have any valid mixins until later in the actual preinit
-     * process due to the order in which things are discovered.
+     * Get the number of "unvisited" configurations available.
      * 
      * @return unvisited config count
      */

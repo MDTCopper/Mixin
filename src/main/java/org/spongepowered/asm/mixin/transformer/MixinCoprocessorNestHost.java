@@ -35,36 +35,32 @@ import java.util.Set;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.transformer.throwables.MixinTransformerError;
+import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.LanguageFeatures;
 import org.spongepowered.asm.util.asm.ClassNodeAdapter;
 
 /**
- * In Java 11 and above, access control semantics for inner members are reified
- * in the concept of nesting, where an "outermost" class becomes a "nest host"
- * for all nested classes. Since a mixin can be applied to an inner class, the
- * process of adding any inner classes of mixins to the nest is not as simple as
- * having the target class become the nest host. Thus the nest host of conformed
- * inner classes is resolved during the <em>prepare</em> phase so that any
- * classes which need to have their nests expanded can be processed accordingly.
- * 
- * <p>This coprocessor therefore processes all classes regardless of whether
- * they are mixin targets or not, in order to add any additional nest members
- * where a mixin targets the class, or one of its existing nest members.</p>
+ * Coprocessor which handles merging nest members into nest hosts.
  */
 class MixinCoprocessorNestHost extends MixinCoprocessor {
     
     /**
-     * Classes which are nest hosts with new members injected by mixins 
+     * Classes which are nest hosts with new members injected by mixins (keyed by scope + hostName)
      */
-    private final Map<String, Set<String>> nestHosts = new HashMap<String, Set<String>>();
+    private final Map<ScopeKey, Set<String>> nestHosts = new HashMap<ScopeKey, Set<String>>();
 
     MixinCoprocessorNestHost() {
     }
     
     void registerNestMember(String hostName, String memberName) {
-        Set<String> nestMembers = this.nestHosts.get(hostName);
+        this.registerNestMember(null, hostName, memberName);
+    }
+
+    void registerNestMember(Object hostScope, String hostName, String memberName) {
+        ScopeKey key = new ScopeKey(hostScope, hostName);
+        Set<String> nestMembers = this.nestHosts.get(key);
         if (nestMembers == null) {
-            this.nestHosts.put(hostName, nestMembers = new HashSet<String>());
+            this.nestHosts.put(key, nestMembers = new HashSet<String>());
         }
         nestMembers.add(memberName);
     }
@@ -76,11 +72,15 @@ class MixinCoprocessorNestHost extends MixinCoprocessor {
 
     @Override
     boolean postProcess(String className, ClassNode classNode) {
-        if (!this.nestHosts.containsKey(className)) {
+        Object scope = MixinService.getService().getBytecodeProvider().getRootScope();
+        Set<String> newMembers = this.nestHosts.get(new ScopeKey(scope, className));
+        if (newMembers == null && scope != null) {
+            newMembers = this.nestHosts.get(new ScopeKey(null, className));
+        }
+        if (newMembers == null) {
             return false;
         }
         
-        Set<String> newMembers = this.nestHosts.get(className);
         if (!MixinEnvironment.getCompatibilityLevel().supports(LanguageFeatures.NESTING) || newMembers.isEmpty()) {
             return false;
         }
@@ -92,10 +92,8 @@ class MixinCoprocessorNestHost extends MixinCoprocessor {
         
         List<String> nestMembers = ClassNodeAdapter.getNestMembers(classNode);
         if (nestMembers == null) {
-            // If there are currently no nest members, just set the ones we have
             nestMembers = new ArrayList<String>(newMembers);
         } else {
-            // Otherwise add all the new members
             LinkedHashSet<String> combinedMembers = new LinkedHashSet<String>(nestMembers);
             combinedMembers.addAll(newMembers);
             nestMembers.clear();

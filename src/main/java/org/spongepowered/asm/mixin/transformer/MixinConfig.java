@@ -190,7 +190,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
     /**
      * Global list of mixin classes, so we can skip any duplicates
      */
-    private static final Set<String> globalMixinList = new HashSet<String>();
+    private static final Set<ScopeKey> globalMixinList = new HashSet<ScopeKey>();
     
     /**
      * Log even more things
@@ -221,6 +221,11 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
      * Marshal 
      */
     private transient Config handle;
+
+    /**
+     * Opaque target container scope this config applies to (null = unscoped/all)
+     */
+    private transient Object targetScope;
 
     /**
      * Parent config
@@ -922,7 +927,8 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
         for (String mixinClass : mixinClasses) {
             String fqMixinClass = this.mixinPackage + mixinClass;
             
-            if (mixinClass == null || MixinConfig.globalMixinList.contains(fqMixinClass)) {
+            ScopeKey mixinKey = new ScopeKey(this.targetScope, fqMixinClass);
+            if (mixinClass == null || MixinConfig.globalMixinList.contains(mixinKey)) {
                 continue;
             }
             
@@ -930,7 +936,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
             
             try {
                 this.pendingMixins.add(mixin = new MixinInfo(this.service, this, mixinClass, this.plugin, ignorePlugin, extensions));
-                MixinConfig.globalMixinList.add(fqMixinClass);
+                MixinConfig.globalMixinList.add(mixinKey);
             } catch (InvalidMixinException ex) {
                 if (this.required) {
                     throw ex;
@@ -981,6 +987,18 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
     /**
      * Get marshalling handle
      */
+    Object getTargetScope() {
+        return this.targetScope;
+    }
+
+    void setTargetScope(Object targetScope) {
+        this.targetScope = targetScope;
+    }
+
+    boolean matchesScope(Object scope) {
+        return this.targetScope == null || Objects.equals(this.targetScope, scope);
+    }
+
     public Config getHandle() {
         if (this.handle == null) {
             this.handle = new Config(this);
@@ -1381,6 +1399,10 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
      * @return new Config
      */
     static Config create(String configFile, MixinEnvironment outer, IMixinConfigSource source) {
+        return MixinConfig.create(configFile, outer, source, null);
+    }
+
+    static Config create(String configFile, MixinEnvironment outer, IMixinConfigSource source, Object targetScope) {
         try {
             IMixinService service = MixinService.getService();
             InputStream resource = service.getResourceAsStream(configFile);
@@ -1388,6 +1410,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
                 throw new IllegalArgumentException(String.format("The specified resource '%s' was invalid or could not be read", configFile));
             }
             MixinConfig config = new Gson().fromJson(new InputStreamReader(resource), MixinConfig.class);
+            config.setTargetScope(targetScope);
             if (config.onLoad(service, configFile, outer, source)) {
                 return config.getHandle();
             }

@@ -48,7 +48,19 @@ public class MixinClassWriter extends ClassWriter {
      */
     @Override
     protected String getCommonSuperClass(final String type1, final String type2) {
-        return ClassInfo.getCommonSuperClass(type1, type2).getName();
+        if (type1 == null || type2 == null
+                || "java/lang/Object".equals(type1) || "java/lang/Object".equals(type2)
+                || type1.startsWith("[") || type2.startsWith("[")) {
+            return "java/lang/Object";
+        }
+        ClassInfo common = ClassInfo.getCommonSuperClass(type1, type2);
+        if (common == null || common.isObject() || common.isInterface()) {
+            return "java/lang/Object";
+        }
+        while (common != null && !common.isObject() && !common.equals(ClassInfo.forNameQuiet(common.getName()))) {
+            common = common.getSuperClass();
+        }
+        return common != null ? common.getName() : "java/lang/Object";
     }
 
 }

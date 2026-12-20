@@ -24,7 +24,9 @@
  */
 package org.spongepowered.tools.agent;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.spongepowered.asm.logging.Level;
@@ -44,16 +46,59 @@ import org.spongepowered.asm.util.Constants;
  */
 class MixinAgentClassLoader extends ClassLoader {
 
+    static final class TargetKey {
+        final Object scope;
+        final String name;
+
+        TargetKey(Object scope, String name) {
+            this.scope = scope;
+            this.name = name;
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) {
+                return true;
+            }
+            if (!(obj instanceof TargetKey)) {
+                return false;
+            }
+            TargetKey other = (TargetKey)obj;
+            boolean nameEq = this.name == other.name || (this.name != null && this.name.equals(other.name));
+            boolean scopeEq = this.scope == other.scope || (this.scope != null && this.scope.equals(other.scope));
+            return nameEq && scopeEq;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = this.scope != null ? this.scope.hashCode() : 0;
+            result = 31 * result + (this.name != null ? this.name.hashCode() : 0);
+            return result;
+        }
+    }
+
+    static final class TargetEntry {
+        final Object scope;
+        final String name;
+        final byte[] bytecode;
+
+        TargetEntry(Object scope, String name, byte[] bytecode) {
+            this.scope = scope;
+            this.name = name;
+            this.bytecode = bytecode;
+        }
+    }
+
     /**
-     * Mapping of mixin mixin classes to their fake classes
+     * Mapping of mixin classes to their fake classes
      */
     private Map<Class<?>, byte[]> mixins = new HashMap<Class<?>, byte[]>();
 
     /**
-     * Mapping that keep track of bytecode for classes that are targeted by
-     * mixins
+     * Mapping that keeps track of original bytecode for classes targeted by
+     * mixins, keyed by (scope, name) for multi-container isolation.
      */
-    private Map<String, byte[]> targets = new HashMap<String, byte[]>();
+    private Map<TargetKey, byte[]> targets = new HashMap<TargetKey, byte[]>();
 
     /**
      * Add a fake mixin class
@@ -61,38 +106,57 @@ class MixinAgentClassLoader extends ClassLoader {
      * @param name Name of the fake class
      */
     void addMixinClass(String name) {
-        MixinAgentClassLoader.log(Level.DEBUG, "Mixin class {} added to class loader", name);
-        try {
-            byte[] bytes = this.materialise(name);
-            Class<?> clazz = this.defineClass(name, bytes, 0, bytes.length);
-            // apparently the class needs to be instantiated at least once
-            // to be including in list returned by allClasses() method in jdi api
-            clazz.getDeclaredConstructor().newInstance();
-            this.mixins.put(clazz, bytes);
-        } catch (Throwable e) {
-            MixinAgentClassLoader.log(Level.ERROR, "Catching {}", e);
+        synchronized (this) {
+            if (this.findLoadedClass(name) != null) {
+                return;
+            }
+            MixinAgentClassLoader.log(Level.DEBUG, "Mixin class {} added to class loader", name);
+            try {
+                byte[] bytes = this.materialise(name);
+                Class<?> clazz = this.defineClass(name, bytes, 0, bytes.length);
+                // apparently the class needs to be instantiated at least once
+                // to be including in list returned by allClasses() method in jdi api
+                clazz.getDeclaredConstructor().newInstance();
+                this.mixins.put(clazz, bytes);
+            } catch (Throwable e) {
+                MixinAgentClassLoader.log(Level.ERROR, "Catching {}", e);
+            }
         }
     }
 
     /**
      * Registers the bytecode for a class targeted by a mixin
      *
-     * @param name Name of the target clas
+     * @param name Name of the target class
      * @param classNode ASM tree node of the target class
      */
     void addTargetClass(String name, ClassNode classNode) {
+        this.addTargetClass(null, name, classNode);
+    }
+
+    void addTargetClass(Object scope, String name, ClassNode classNode) {
         synchronized (this.targets) {
-            if (this.targets.containsKey(name)) {
+            TargetKey key = new TargetKey(scope, name);
+            if (this.targets.containsKey(key)) {
                 return;
             }
             try {
                 ClassWriter cw = new ClassWriter(0);
                 classNode.accept(cw);
-                this.targets.put(name, cw.toByteArray());
+                this.targets.put(key, cw.toByteArray());
             } catch (Exception ex) {
                 MixinAgentClassLoader.log(Level.ERROR, "Error storing original class bytecode for {} in mixin hotswap agent. {}: {}",
                         name, ex.getClass().getName(), ex.getMessage());
                 MixinAgentClassLoader.log(Level.DEBUG, ex.toString());
+            }
+        }
+    }
+
+    void updateTargetClass(Object scope, String name, byte[] bytecode) {
+        synchronized (this.targets) {
+            TargetKey key = new TargetKey(scope, name);
+            if (this.targets.containsKey(key)) {
+                this.targets.put(key, bytecode);
             }
         }
     }
@@ -115,7 +179,28 @@ class MixinAgentClassLoader extends ClassLoader {
      */
     byte[] getOriginalTargetBytecode(String name) {
         synchronized (this.targets) {
-            return this.targets.get(name);
+            byte[] direct = this.targets.get(new TargetKey(null, name));
+            if (direct != null) {
+                return direct;
+            }
+            for (Map.Entry<TargetKey, byte[]> e : this.targets.entrySet()) {
+                if (name.equals(e.getKey().name)) {
+                    return e.getValue();
+                }
+            }
+            return null;
+        }
+    }
+
+    List<TargetEntry> getOriginalTargetEntries(String name) {
+        synchronized (this.targets) {
+            List<TargetEntry> result = new ArrayList<TargetEntry>();
+            for (Map.Entry<TargetKey, byte[]> e : this.targets.entrySet()) {
+                if (name.equals(e.getKey().name)) {
+                    result.add(new TargetEntry(e.getKey().scope, e.getKey().name, e.getValue()));
+                }
+            }
+            return result;
         }
     }
 

@@ -42,6 +42,7 @@ import org.spongepowered.asm.mixin.transformer.MixinInfo.MixinClassNode;
 import org.spongepowered.asm.mixin.transformer.MixinInfo.MixinMethodNode;
 import org.spongepowered.asm.mixin.transformer.meta.MixinProxy;
 import org.spongepowered.asm.mixin.transformer.throwables.MixinTransformerError;
+import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.Annotations;
 import org.spongepowered.asm.util.Bytecode;
 import org.spongepowered.asm.util.LanguageFeatures;
@@ -49,9 +50,7 @@ import org.spongepowered.asm.util.Bytecode.Visibility;
 
 /**
  * This coprocessor handles transformations to accessor mixins themselves as
- * they are classloaded. Besides ensuring that the interface is public, its
- * primary responsibility is to transform the decorated accessor methods into
- * proxies for the target members.
+ * they are classloaded.
  */
 class MixinCoprocessorAccessor extends MixinCoprocessor {
 
@@ -61,9 +60,9 @@ class MixinCoprocessorAccessor extends MixinCoprocessor {
     protected final String sessionId;
 
     /**
-     * Accessor mixins
+     * Accessor mixins (keyed by target scope + class name)
      */
-    private final Map<String, MixinInfo> accessorMixins = new HashMap<String, MixinInfo>();
+    private final Map<ScopeKey, MixinInfo> accessorMixins = new HashMap<ScopeKey, MixinInfo>();
     
     MixinCoprocessorAccessor(String sessionId) {
         this.sessionId = sessionId;
@@ -82,17 +81,23 @@ class MixinCoprocessorAccessor extends MixinCoprocessor {
     }
 
     void registerAccessor(MixinInfo mixin) {
-        this.accessorMixins.put(mixin.getClassName(), mixin);
+        this.accessorMixins.put(new ScopeKey(mixin.getClassInfo().getScope(), mixin.getClassName()), mixin);
     }
 
     @Override
     ProcessResult process(String className, ClassNode classNode) {
-        if (!MixinEnvironment.getCompatibilityLevel().supports(LanguageFeatures.METHODS_IN_INTERFACES)
-                    || !this.accessorMixins.containsKey(className)) {
+        if (!MixinEnvironment.getCompatibilityLevel().supports(LanguageFeatures.METHODS_IN_INTERFACES)) {
+            return ProcessResult.NONE;
+        }
+        Object scope = MixinService.getService().getBytecodeProvider().getRootScope();
+        MixinInfo mixin = this.accessorMixins.get(new ScopeKey(scope, className));
+        if (mixin == null && scope != null) {
+            mixin = this.accessorMixins.get(new ScopeKey(null, className));
+        }
+        if (mixin == null) {
             return ProcessResult.NONE;
         }
         
-        MixinInfo mixin = this.accessorMixins.get(className);
         boolean transformed = false;
         MixinClassNode mixinClassNode = mixin.getClassNode(0);
         ClassInfo targetClass = mixin.getTargets().get(0);
@@ -129,8 +134,6 @@ class MixinCoprocessorAccessor extends MixinCoprocessor {
     private Method getAccessorMethod(MixinInfo mixin, MethodNode methodNode, ClassInfo targetClass) throws MixinTransformerError {
         Method method = mixin.getClassInfo().findMethod(methodNode, ClassInfo.INCLUDE_ALL);
         
-        // Normally the target will be renamed when the mixin is conformed to the target, if we get here
-        // without this happening then we will end up invoking an undecorated method, which is bad!
         if (!method.isConformed()) {
             String uniqueName = targetClass.getMethodMapper().getUniqueName(mixin, methodNode, this.sessionId, true);
             method.conform(uniqueName);

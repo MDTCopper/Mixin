@@ -28,6 +28,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import org.objectweb.asm.tree.ClassNode;
+import org.spongepowered.asm.service.MixinService;
 
 /**
  * Passthrough coprocessor which simply keeps track of classes which are
@@ -36,9 +37,9 @@ import org.objectweb.asm.tree.ClassNode;
 class MixinCoprocessorPassthrough extends MixinCoprocessor {
     
     /**
-     * Loadable classes within mixin packages
+     * Loadable classes within mixin packages (keyed by target scope + class name)
      */
-    private final Set<String> loadable = new HashSet<String>();
+    private final Set<ScopeKey> loadable = new HashSet<ScopeKey>();
 
     MixinCoprocessorPassthrough() {
     }
@@ -51,17 +52,24 @@ class MixinCoprocessorPassthrough extends MixinCoprocessor {
     @Override
     public void onPrepare(MixinInfo mixin) {
         if (mixin.isLoadable()) {
-            this.registerLoadable(mixin.getClassName());
+            this.registerLoadable(mixin.getClassInfo().getScope(), mixin.getClassName());
         }
     }
 
     void registerLoadable(String className) {
-        this.loadable.add(className);
+        this.registerLoadable(null, className);
+    }
+
+    void registerLoadable(Object scope, String className) {
+        this.loadable.add(new ScopeKey(scope, className));
     }
     
     @Override
     ProcessResult process(String className, ClassNode classNode) {
-        return this.loadable.contains(className) ? ProcessResult.PASSTHROUGH_NONE : ProcessResult.NONE;
+        Object scope = MixinService.getService().getBytecodeProvider().getRootScope();
+        boolean match = this.loadable.contains(new ScopeKey(scope, className))
+                || (scope != null && this.loadable.contains(new ScopeKey(null, className)));
+        return match ? ProcessResult.PASSTHROUGH_NONE : ProcessResult.NONE;
     }
 
 }

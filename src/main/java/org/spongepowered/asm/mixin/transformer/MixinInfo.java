@@ -65,6 +65,7 @@ import org.spongepowered.asm.mixin.transformer.ext.Extensions;
 import org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException;
 import org.spongepowered.asm.mixin.transformer.throwables.MixinReloadException;
 import org.spongepowered.asm.mixin.transformer.throwables.MixinTargetAlreadyLoadedException;
+import org.spongepowered.asm.service.IClassBytecodeProvider;
 import org.spongepowered.asm.service.IClassTracker;
 import org.spongepowered.asm.service.IMixinService;
 import org.spongepowered.asm.service.MixinService;
@@ -248,7 +249,7 @@ class MixinInfo implements Comparable<MixinInfo>, IMixinInfo {
         State(ClassNode classNode, ClassInfo classInfo) {
             this.classNode = classNode;
             this.connect();
-            this.classInfo = classInfo != null ? classInfo : ClassInfo.fromClassNode(this.getValidationClassNode());
+            this.classInfo = classInfo != null ? classInfo : ClassInfo.fromClassNode(this.getValidationClassNode(), MixinInfo.this.sourceScope);
         }
 
         protected void connect() {
@@ -746,6 +747,11 @@ class MixinInfo implements Comparable<MixinInfo>, IMixinInfo {
      * Parent configuration which declares this mixin 
      */
     private final transient MixinConfig parent;
+
+    /**
+     * Defining container scope of this mixin class itself
+     */
+    private transient Object sourceScope;
     
     /**
      * Simple name 
@@ -1309,7 +1315,10 @@ class MixinInfo implements Comparable<MixinInfo>, IMixinInfo {
                 }
             }
             int readerFlags = this.parent.getEnvironment().getOption(Option.CLASSREADER_EXPAND_FRAMES) ? ClassReader.EXPAND_FRAMES : 0;
-            classNode = this.service.getBytecodeProvider().getClassNode(mixinClassName, true, readerFlags);
+            IClassBytecodeProvider.ScopedClassNode scoped = this.service.getBytecodeProvider().getScopedClassNode(
+                    mixinClassName, this.parent.getTargetScope(), true, readerFlags);
+            this.sourceScope = scoped.scope;
+            classNode = scoped.node;
         } catch (ClassNotFoundException ex) {
             throw new ClassNotFoundException(String.format("The specified mixin '%s' was not found", mixinClassName));
         } catch (IOException ex) {
