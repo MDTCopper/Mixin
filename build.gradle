@@ -216,6 +216,7 @@ configurations.archives.artifacts.clear()
 // generate shadow jar so we can use the AP standalone
 shadowJar  {
     from sourceSets.ap.output
+    configurations = [project.configurations.runtimeClasspath, project.configurations.apRuntimeClasspath]
     classifier = 'processor'
 }
 build.dependsOn(shadowJar)
