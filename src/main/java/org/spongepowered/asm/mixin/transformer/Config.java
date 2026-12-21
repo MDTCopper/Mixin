@@ -28,24 +28,15 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-import org.spongepowered.asm.logging.ILogger;
 import org.spongepowered.asm.launch.MixinInitialisationError;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfig;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigSource;
-import org.spongepowered.asm.service.MixinService;
-
-import org.spongepowered.asm.util.Strings;
 
 /**
  * Handle for marshalling mixin configs outside of the transformer package
  */
 public class Config {
-    
-    /**
-     * Logger 
-     */
-    private static final ILogger logger = MixinService.getService().getLogger("mixin");
     
     /**
      * All loaded configs, stored by name so that parents can be assigned
@@ -169,24 +160,6 @@ public class Config {
             return null;
         }
 
-        String parent = config.get().getParentName();
-        if (!Strings.isNullOrEmpty(parent)) {
-            Config parentConfig;
-            try {
-                parentConfig = Config.create(parent, outer, source, targetScope);
-                if (parentConfig != null) {
-                    if (!config.get().assignParent(parentConfig)) {
-                        config = null;
-                    }
-                }
-            } catch (Throwable th) {
-                throw new MixinInitialisationError("Error initialising parent mixin config " + parent + " of " + configFile, th);
-            }
-            if (parentConfig == null) {
-                Config.logger.error("Error encountered initialising mixin config {0}: The parent {1} could not be read.", configFile, parent);
-            }
-        }
-        
         return config;
     }
 

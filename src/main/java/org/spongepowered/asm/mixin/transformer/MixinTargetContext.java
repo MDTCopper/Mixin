@@ -891,9 +891,6 @@ public class MixinTargetContext extends ClassContext implements IMixinContext {
      * @param field Field node to transform
      */
     void transformDescriptor(FieldNode field) {
-        if (!this.inheritsFromMixin && this.innerClasses.size() == 0) {
-            return;
-        }
         field.desc = this.transformSingleDescriptor(field.desc, false);
     }
     
@@ -903,9 +900,6 @@ public class MixinTargetContext extends ClassContext implements IMixinContext {
      * @param method Method node to transform
      */
     void transformDescriptor(MethodNode method) {
-        if (!this.inheritsFromMixin && this.innerClasses.size() == 0) {
-            return;
-        }
         method.desc = this.transformMethodDescriptor(method.desc);
     }
 
@@ -916,9 +910,6 @@ public class MixinTargetContext extends ClassContext implements IMixinContext {
      * @param member Reference to the method or field
      */
     void transformDescriptor(MemberRef member) {
-        if (!this.inheritsFromMixin && this.innerClasses.size() == 0) {
-            return;
-        }
         if (member.isField()) {
             member.setDesc(this.transformSingleDescriptor(member.getDesc(), false));
         } else {
@@ -932,9 +923,6 @@ public class MixinTargetContext extends ClassContext implements IMixinContext {
      * @param typeInsn Type instruction node to transform
      */
     void transformDescriptor(TypeInsnNode typeInsn) {
-        if (!this.inheritsFromMixin && this.innerClasses.size() == 0) {
-            return;
-        }
         typeInsn.desc = this.transformSingleDescriptor(typeInsn.desc, true);
     }
 
@@ -988,7 +976,9 @@ public class MixinTargetContext extends ClassContext implements IMixinContext {
             descriptorActivity.end();
             return desc;
         }
-        ClassInfo typeInfo = ClassInfo.forName(type);
+        ClassInfo typeInfo = type.equals(this.getClassRef())
+                ? this.getClassInfo()
+                : ClassInfo.forName(type, this.getClassInfo().getScope());
         if (typeInfo == null) {
             throw new ClassMetadataNotFoundException(type.replace('/', '.'));
         }

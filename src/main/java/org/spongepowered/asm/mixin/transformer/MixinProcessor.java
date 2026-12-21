@@ -62,6 +62,8 @@ import org.spongepowered.asm.service.MixinScope;
 import org.spongepowered.asm.service.IMixinAuditTrail;
 import org.spongepowered.asm.service.IMixinService;
 import org.spongepowered.asm.service.MixinService;
+import org.spongepowered.asm.tweaker.AccessConfig;
+import org.spongepowered.asm.tweaker.ClassTweaker;
 import org.spongepowered.asm.util.Annotations;
 import org.spongepowered.asm.util.PrettyPrinter;
 import org.spongepowered.asm.util.ReEntranceLock;
@@ -341,6 +343,19 @@ class MixinProcessor {
                 throw new IllegalClassLoadError(this.getInvalidClassError(name, targetClassNode, packageOwnedByConfig));
             }
 
+            boolean tweakerModified = false;
+            for (MixinConfig config : this.configs) {
+                if (config.matchesScope(currentScope)) {
+                    AccessConfig accessConfig = config.getActiveAccessConfig();
+                    if (accessConfig != null && !accessConfig.isEmpty()) {
+                        tweakerModified |= ClassTweaker.transformClassNode(targetClassNode, accessConfig);
+                    }
+                }
+            }
+            if (tweakerModified) {
+                transformed = true;
+            }
+
             SortedSet<MixinInfo> mixins = null;
             for (MixinConfig config : this.configs) {
                 if (config.matchesScope(currentScope) && config.hasMixinsFor(name)) {
@@ -387,7 +402,8 @@ class MixinProcessor {
                 }
             } else {
                 // No mixins, but still need to run postProcess stage of coprocessors
-                if (this.coprocessors.postProcess(name, targetClassNode)) {
+                boolean postProcessed = this.coprocessors.postProcess(name, targetClassNode);
+                if (postProcessed || tweakerModified) {
                     transformed = true;
                     this.extensions.export(environment, name, false, targetClassNode);
                 }

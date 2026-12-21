@@ -95,7 +95,7 @@ public final class ConstraintParser {
         public static final Constraint NONE = new Constraint();
         
         private static final Pattern pattern =
-                Pattern.compile("^([A-Z0-9\\-_\\.]+)\\((?:(<|<=|>|>=|=)?([0-9]+)(<|(-)([0-9]+)?|>|(\\+)([0-9]+)?)?)?\\)$");
+                Pattern.compile("^([A-Z0-9\\-_\\.:]+)\\((?:(<|<=|>|>=|=)?([0-9]+)(<|(-)([0-9]+)?|>|(\\+)([0-9]+)?)?)?\\)$");
         
         private final String expr;
         

@@ -26,11 +26,15 @@ package org.spongepowered.asm.service;
 
 import java.io.InputStream;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Locale;
+import java.util.Set;
 
 import org.spongepowered.asm.launch.platform.container.IContainerHandle;
 import org.spongepowered.asm.logging.ILogger;
 import org.spongepowered.asm.mixin.MixinEnvironment.CompatibilityLevel;
 import org.spongepowered.asm.mixin.MixinEnvironment.Phase;
+import org.spongepowered.asm.util.Constants;
 import org.spongepowered.asm.util.ReEntranceLock;
 
 /**
@@ -162,6 +166,22 @@ public interface IMixinService {
      * Get the detected side name for this environment
      */
     public abstract String getSideName();
+
+    /**
+     * Get the active side tags for this environment (lowercased, e.g.
+     * {@code "client"}, {@code "server"}).
+     * Defaults to deriving a single side from {@link #getSideName()} when it is
+     * not {@link Constants#SIDE_UNKNOWN}.
+     *
+     * @return immutable set of active side names (never {@code null})
+     */
+    public default Set<String> getActiveSides() {
+        String side = this.getSideName();
+        if (side != null && !side.isEmpty() && !Constants.SIDE_UNKNOWN.equalsIgnoreCase(side)) {
+            return Collections.singleton(side.toLowerCase(Locale.ROOT));
+        }
+        return Collections.<String>emptySet();
+    }
     
     /**
      * Get the minimum compatibility level supported by this service. Can return

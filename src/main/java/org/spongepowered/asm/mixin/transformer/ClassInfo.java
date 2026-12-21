@@ -767,6 +767,7 @@ public final class ClassInfo {
      * True if this is an interface
      */
     private final boolean isInterface;
+    private final boolean isEnum;
 
     /**
      * Access flags
@@ -831,6 +832,7 @@ public final class ClassInfo {
         )));
         this.fields = Collections.<Field>emptySet();
         this.isInterface = false;
+        this.isEnum = false;
         this.interfaces = Collections.<String>emptySet();
         this.access = Opcodes.ACC_PUBLIC;
         this.isMixin = false;
@@ -854,6 +856,7 @@ public final class ClassInfo {
             this.methods = new HashSet<Method>();
             this.fields = new HashSet<Field>();
             this.isInterface = ((classNode.access & Opcodes.ACC_INTERFACE) != 0);
+            this.isEnum = ((classNode.access & Opcodes.ACC_ENUM) != 0) && "java/lang/Enum".equals(this.superName);
             this.interfaces = new HashSet<String>();
             this.isMixin = classNode instanceof MixinClassNode;
             this.mixin = this.isMixin ? ((MixinClassNode)classNode).getMixin() : null;
@@ -1056,6 +1059,20 @@ public final class ClassInfo {
      */
     public boolean isInterface() {
         return this.isInterface;
+    }
+
+    /**
+     * Get whether this class is final
+     */
+    public boolean isFinal() {
+        return (this.access & Opcodes.ACC_FINAL) != 0;
+    }
+
+    /**
+     * Get whether this is an enum or not
+     */
+    public boolean isEnum() {
+        return this.isEnum;
     }
 
     /**

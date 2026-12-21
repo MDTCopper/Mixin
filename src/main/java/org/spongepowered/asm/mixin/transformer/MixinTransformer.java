@@ -114,6 +114,7 @@ final class MixinTransformer extends TreeTransformer implements IMixinTransforme
         this.generator = new MixinClassGenerator(environment, this.extensions);
         
         DefaultExtensions.create(environment, this.extensions, this.syntheticClassRegistry, this.nestHostCoprocessor);
+        com.llamalad7.mixinextras.MixinExtrasBootstrap.init();
     }
     
     private IHotSwap initHotSwapper(MixinEnvironment environment) {

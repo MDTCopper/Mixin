@@ -26,10 +26,8 @@ package org.spongepowered.asm.mixin.transformer;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.lang.reflect.Constructor;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.spongepowered.asm.logging.Level;
 import org.spongepowered.asm.logging.ILogger;
@@ -38,10 +36,9 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.InsnList;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.MixinEnvironment.CompatibilityLevel;
-import org.spongepowered.asm.mixin.MixinEnvironment.Feature;
 import org.spongepowered.asm.mixin.MixinEnvironment.Option;
-import org.spongepowered.asm.mixin.MixinEnvironment.Phase;
 import org.spongepowered.asm.mixin.Overwrite;
+import org.spongepowered.asm.mixin.extensibility.IEnvironmentTokenProvider;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfig;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigSource;
@@ -52,15 +49,18 @@ import org.spongepowered.asm.mixin.injection.selectors.ITargetSelectorDynamic;
 import org.spongepowered.asm.mixin.injection.selectors.TargetSelector;
 import org.spongepowered.asm.mixin.refmap.IReferenceMapper;
 import org.spongepowered.asm.mixin.refmap.ReferenceMapper;
-import org.spongepowered.asm.mixin.refmap.RemappingReferenceMapper;
 import org.spongepowered.asm.mixin.transformer.ext.Extensions;
 import org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException;
 import org.spongepowered.asm.service.IMixinService;
 import org.spongepowered.asm.service.MixinService;
-import org.spongepowered.asm.util.VersionNumber;
+import org.spongepowered.asm.tweaker.AccessConfig;
+import org.spongepowered.asm.tweaker.ClassTweaker;
 
 import org.spongepowered.asm.util.Strings;
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.annotations.SerializedName;
 
 /**
@@ -225,73 +225,65 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
     private transient Object targetScope;
 
     /**
-     * Parent config
+     * Wrapper for optional {@code options.mixin} configuration settings
      */
-    private transient MixinConfig parent;
+    static class MixinOptions {
+
+        @SerializedName("required")
+        Boolean requiredValue;
+
+        @SerializedName("configPriority")
+        int configPriority = IMixinConfig.DEFAULT_PRIORITY;
+
+        @SerializedName("mixinPriority")
+        int mixinPriority = IMixinConfig.DEFAULT_PRIORITY;
+
+        @SerializedName("plugin")
+        String pluginClassName;
+
+        @SerializedName("injectors")
+        InjectorOptions injectorOptions;
+
+        @SerializedName("overwrites")
+        OverwriteOptions overwriteOptions;
+
+        @SerializedName("tokenProviders")
+        List<String> tokenProviders;
+
+    }
 
     /**
-     * Name of the parent configuration, used to allow inheritance of config
-     * options without duplication
+     * Wrapper for optional per-section {@code options} configuration settings
      */
-    @SerializedName("parent")
-    private String parentName;
-    
-    /**
-     * Target selector, eg. &#064;env(DEFAULT)
-     */
-    @SerializedName("target")
-    private String selector = "@env(DEFAULT)";
+    static class Options {
+
+        @SerializedName("mixin")
+        MixinOptions mixinOptions;
+
+        /**
+         * Reserved for future access transformer options; unknown keys are
+         * ignored safely.
+         */
+        @SerializedName("access")
+        JsonObject accessOptions;
+
+    }
 
     /**
-     * Minimum version of the mixin subsystem required to correctly apply mixins
-     * in this configuration. 
+     * Actual value of required, defaulting to {@code true} unless overridden
+     * by {@code options.mixin.required} or {@link Option#IGNORE_REQUIRED}.
      */
-    @SerializedName("minVersion")
-    private String version;
-    
-    /**
-     * List of required {@link Feature} flags, can be used with or in place
-     * of {@link #minVersion} to provide sanity checking when a config is loaded
-     */
-    @SerializedName("requiredFeatures")
-    private List<String> requiredFeatures;
+    private transient boolean required = true;
 
-    /**
-     * Minimum compatibility level required for mixins in this set 
-     */
-    @SerializedName("compatibilityLevel")
-    private String compatibility;
-    
-    /**
-     * Determines whether failures in this mixin config are considered terminal
-     * errors. Use this setting to indicate that failing to apply a mixin in
-     * this config is a critical error and should cause the game to shutdown.
-     * Uses boxed boolean so that absent entries can be detected and assigned
-     * via parent config where specified.
-     */
-    @SerializedName("required")
-    private Boolean requiredValue;
-    
-    /**
-     * Actual value of required, parsed from the value in the JSON, the
-     * environment options, and the parent config where specified.
-     */
-    private transient boolean required;
-    
     /**
      * Configuration priority
      */
-    @SerializedName("priority")
-    private int priority = -1;
-    
+    private transient int priority = IMixinConfig.DEFAULT_PRIORITY;
+
     /**
-     * Default mixin priority. By default, mixins get a priority of 
-     * {@link IMixinConfig#DEFAULT_PRIORITY DEFAULT_PRIORITY} unless a different
-     * value is specified in the annotation. This setting allows the base 
-     * priority for all mixins in this config to be set to an alternate value.
+     * Default mixin priority
      */
-    @SerializedName("mixinPriority")
-    private int mixinPriority = -1;
+    private transient int mixinPriority = IMixinConfig.DEFAULT_PRIORITY;
 
     /**
      * Package containing all mixins. This package will be monitored by the
@@ -300,112 +292,91 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
      */
     @SerializedName("package")
     private String mixinPackage;
-    
-    /**
-     * Mixin classes to load, mixinPackage will be prepended
-     */
-    @SerializedName("mixins")
-    private List<String> mixinClasses;
-    
-    /**
-     * Mixin classes to load ONLY on client, mixinPackage will be prepended
-     */
-    @SerializedName("client")
-    private List<String> mixinClassesClient;
-    
-    /**
-     * Mixin classes to load ONLY on dedicated server, mixinPackage will be
-     * prepended
-     */
-    @SerializedName("server")
-    private List<String> mixinClassesServer;
-    
-    /**
-     * True to set the sourceFile property when applying mixins
-     */
-    @SerializedName("setSourceFile")
-    private boolean setSourceFile = false;
-    
-    /**
-     * The path to the reference map resource to use for this configuration
-     */
-    @SerializedName("refmap")
-    private String refMapperConfig;
 
     /**
-     * The class name for an implementation of {@Link IReferenceMapper},
-     * mixinPackage will be prepended. This allows for full control over the
-     * refmap for cases where you need more fine-grained control then the
-     * default remappers.
-     * 
-     * <p>Must have a public constructor that takes {@Link MixinEnvironment} and
-     * {@Link IReferenceMapper}
+     * Raw {@code mixins} JSON element: either a flat array (treated as
+     * {@code common}) or an object keyed by side name.
      */
-    @SerializedName("refmapWrapper")
-    private String refMapperWrapper;
-    
+    @SerializedName("mixins")
+    private JsonElement mixinsElement;
+
     /**
-     * True to output "mixing in" messages at INFO level rather than DEBUG 
+     * Parsed mixin classes grouped by lowercased side name ({@code common} is
+     * always active).
      */
-    @SerializedName("verbose")
-    private boolean verboseLogging;
-    
+    private transient Map<String, List<String>> mixinClassesBySide = new LinkedHashMap<String, List<String>>();
+
+    /**
+     * Optional {@code access} JSON section ({@code accessible},
+     * {@code extendable}, {@code mutable}).
+     */
+    @SerializedName("access")
+    private JsonObject accessElement;
+
+    /**
+     * Optional {@code options} JSON section.
+     */
+    @SerializedName("options")
+    private Options options;
+
+    /**
+     * Parsed full {@link AccessConfig} for all sides declared in this config.
+     */
+    private transient AccessConfig accessConfig = AccessConfig.EMPTY;
+
+    /**
+     * {@link AccessConfig} filtered to the active sides for the current environment.
+     */
+    private transient AccessConfig activeAccessConfig = AccessConfig.EMPTY;
+
     /**
      * Intrinsic order (for sorting configurations with identical priority)
      */
     private final transient int order = MixinConfig.configOrder++;
-    
+
     private final transient List<IListener> listeners = new ArrayList<IListener>();
-    
-//    /**
-//     * Phase selector
-//     */
-//    private transient List<Selector> selectors;
-    
+
     private transient IMixinService service;
 
     /**
      * Parent environment 
      */
     private transient MixinEnvironment env;
-    
+
     /**
      * Name of the file this config was initialised from
      */
     private transient String name;
-    
+
     /**
      * The source of this mixin config
      */
     private transient IMixinConfigSource source;
-    
+
     /**
      * Name of the {@link IMixinConfigPlugin} to hook onto this MixinConfig 
      */
-    @SerializedName("plugin")
-    private String pluginClassName;
-    
+    private transient String pluginClassName;
+
     /**
      * Injector options 
      */
-    @SerializedName("injectors")
-    private InjectorOptions injectorOptions;
-    
+    private transient InjectorOptions injectorOptions;
+
     /**
      * Overwrite options 
      */
-    @SerializedName("overwrites")
-    private OverwriteOptions overwriteOptions;
-    
+    private transient OverwriteOptions overwriteOptions;
+
+    /**
+     * Names of {@link IEnvironmentTokenProvider} classes declared in options.mixin.tokenProviders
+     */
+    private transient List<String> tokenProviderClassNames;
+
     /**
      * Config plugin, if supplied
      */
     private transient PluginHandle plugin;
-    
-    /**
-     * Reference mapper for injectors
-     */
-    private transient IReferenceMapper refMapper;
 
     /**
      * Keep track of initialisation state 
@@ -457,154 +428,68 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
         this.service = service;
         this.name = name;
         this.source = source;
-        
-        // If parent is specified, don't perform postinit until parent is assigned
-        if (!Strings.isNullOrEmpty(this.parentName)) {
-            return true;
-        }
-        
-        // If no parent, initialise config options
-        this.env = this.parseSelector(this.selector, fallbackEnvironment);
-        this.verboseLogging |= this.env.getOption(Option.DEBUG_VERBOSE);
-        this.required = this.requiredValue != null && this.requiredValue.booleanValue() && !this.env.getOption(Option.IGNORE_REQUIRED);
-        this.initPriority(IMixinConfig.DEFAULT_PRIORITY, IMixinConfig.DEFAULT_PRIORITY);
-        
-        if (this.injectorOptions == null) {
-            this.injectorOptions = new InjectorOptions();
-        }
-        
-        if (this.overwriteOptions == null) {
-            this.overwriteOptions = new OverwriteOptions();
-        }
-        
+        this.env = fallbackEnvironment;
+
+        Options opts = this.options != null ? this.options : new Options();
+        MixinOptions mixinOpts = opts.mixinOptions != null ? opts.mixinOptions : new MixinOptions();
+        boolean req = mixinOpts.requiredValue != null ? mixinOpts.requiredValue.booleanValue() : true;
+        this.required = req && !this.env.getOption(Option.IGNORE_REQUIRED);
+        this.priority = mixinOpts.configPriority >= 0 ? mixinOpts.configPriority : IMixinConfig.DEFAULT_PRIORITY;
+        this.mixinPriority = mixinOpts.mixinPriority >= 0 ? mixinOpts.mixinPriority : IMixinConfig.DEFAULT_PRIORITY;
+        this.pluginClassName = mixinOpts.pluginClassName;
+        this.injectorOptions = mixinOpts.injectorOptions != null ? mixinOpts.injectorOptions : new InjectorOptions();
+        this.overwriteOptions = mixinOpts.overwriteOptions != null ? mixinOpts.overwriteOptions : new OverwriteOptions();
+        this.tokenProviderClassNames = mixinOpts.tokenProviders;
+
+        this.mixinClassesBySide = MixinConfig.parseMixinsBySide(this.mixinsElement);
+        this.accessConfig = ClassTweaker.parseSections(this.accessElement, null, null);
+
         return this.postInit();
     }
 
-    String getParentName() {
-        return this.parentName;
-    }
-    
-    /**
-     * Called by outer initialising agent to assign the parent to this config.
-     * Copies relevant settings from the parent into the local config object
-     * taking into account local overrides.
-     * 
-     * @param parentConfig parent config handle
-     * @return true if version check succeeded
-     */
-    boolean assignParent(Config parentConfig) {
-        if (this.parent != null) {
-            throw new MixinInitialisationError("Mixin config " + this.name + " was already initialised");
+    private static Map<String, List<String>> parseMixinsBySide(JsonElement element) {
+        Map<String, List<String>> bySide = new LinkedHashMap<String, List<String>>();
+        if (element == null || element.isJsonNull()) {
+            return bySide;
         }
-        
-        if (parentConfig.get() == this) {
-            throw new MixinInitialisationError("Mixin config " + this.name + " cannot be its own parent");
+        if (element.isJsonArray()) {
+            List<String> list = MixinConfig.readStringArray(element.getAsJsonArray());
+            if (!list.isEmpty()) {
+                bySide.put(AccessConfig.SIDE_COMMON, list);
+            }
+        } else if (element.isJsonObject()) {
+            for (Map.Entry<String, JsonElement> entry : element.getAsJsonObject().entrySet()) {
+                JsonElement val = entry.getValue();
+                if (val != null && val.isJsonArray()) {
+                    List<String> list = MixinConfig.readStringArray(val.getAsJsonArray());
+                    if (!list.isEmpty()) {
+                        bySide.put(entry.getKey().toLowerCase(Locale.ROOT), list);
+                    }
+                }
+            }
         }
-        
-        this.parent = parentConfig.get();
-        
-        if (!this.parent.initialised) {
-            throw new MixinInitialisationError("Mixin config " + this.name + " attempted to assign uninitialised parent config."
-                    + " This probably means that there is an indirect loop in the mixin configs: child -> parent -> child");
-        }
-        
-        this.env = this.parseSelector(this.selector, this.parent.env);
-        this.verboseLogging |= this.env.getOption(Option.DEBUG_VERBOSE);
-        this.required = this.requiredValue == null ? this.parent.required
-                : this.requiredValue.booleanValue() && !this.env.getOption(Option.IGNORE_REQUIRED);
-
-        this.initPriority(this.parent.priority, this.parent.mixinPriority);
-        
-        if (this.injectorOptions == null) {
-            this.injectorOptions = this.parent.injectorOptions;
-        } else {
-            this.injectorOptions.mergeFrom(this.parent.injectorOptions);
-        }
-        
-        if (this.overwriteOptions == null) {
-            this.overwriteOptions = this.parent.overwriteOptions;
-        } else {
-            this.overwriteOptions.mergeFrom(this.parent.overwriteOptions);
-        }
-        
-        this.setSourceFile |= this.parent.setSourceFile;
-        this.verboseLogging |= this.parent.verboseLogging;
-        
-        return this.postInit();
+        return bySide;
     }
 
-    private void initPriority(int defaultPriority, int defaultMixinPriority) {
-        if (this.priority < 0) {
-            this.priority = defaultPriority;
+    private static List<String> readStringArray(JsonArray array) {
+        List<String> list = new ArrayList<String>();
+        for (JsonElement item : array) {
+            if (item != null && item.isJsonPrimitive()) {
+                list.add(item.getAsString());
+            }
         }
-        
-        if (this.mixinPriority < 0) {
-            this.mixinPriority = defaultMixinPriority;
-        }
+        return list;
     }
 
     private boolean postInit() throws MixinInitialisationError {
         if (this.initialised) {
             throw new MixinInitialisationError("Mixin config " + this.name + " was already initialised.");
         }
-        
+
         this.initialised = true;
-        this.initCompatibilityLevel();
-        this.initExtensions();
-        return this.checkVersion() && this.checkFeatures();
-    }
-    
-    @SuppressWarnings("deprecation")
-    private void initCompatibilityLevel() {
         this.compatibilityLevel = MixinEnvironment.getCompatibilityLevel();
-        
-        if (this.compatibility == null) {
-            return;
-        }
-        
-        String strCompatibility = this.compatibility.trim().toUpperCase(Locale.ROOT);
-        try {
-            this.compatibilityLevel = CompatibilityLevel.valueOf(strCompatibility);
-        } catch (IllegalArgumentException ex) {
-            throw new MixinInitialisationError(String.format("Mixin config %s specifies compatibility level %s which is not recognised",
-                    this.name, strCompatibility));
-        }
-        
-        CompatibilityLevel currentLevel = MixinEnvironment.getCompatibilityLevel();
-        if (this.compatibilityLevel == currentLevel) {
-            return;
-        }
-        
-        // Current level is higher than required but too new to support it
-        if (currentLevel.isAtLeast(this.compatibilityLevel) && !currentLevel.canSupport(this.compatibilityLevel)) {
-            throw new MixinInitialisationError(String.format("Mixin config %s requires compatibility level %s which is too old",
-                    this.name, this.compatibilityLevel));
-        }
-        
-        // Current level is lower than required but current level prohibits elevation
-        if (!currentLevel.canElevateTo(this.compatibilityLevel)) {
-            throw new MixinInitialisationError(String.format("Mixin config %s requires compatibility level %s which is prohibited by %s",
-                    this.name, this.compatibilityLevel, currentLevel));
-        }
-
-        CompatibilityLevel minCompatibilityLevel = MixinEnvironment.getMinCompatibilityLevel();
-        if (this.compatibilityLevel.isLessThan(minCompatibilityLevel)) {
-            this.logger.log(this.verboseLogging ? Level.INFO : Level.DEBUG,
-                    "Compatibility level {} specified by {} is lower than the default level supported by the current mixin service ({}).",
-                    this.compatibilityLevel, this, minCompatibilityLevel);
-        }
-
-        // Required level is higher than highest version we support, this possibly
-        // means that a shaded mixin dependency has been usurped by an old version,
-        // or the mixin author is trying to elevate the compatibility level beyond
-        // the versions currently supported
-        if (CompatibilityLevel.MAX_SUPPORTED.isLessThan(this.compatibilityLevel)) {
-            this.logger.log(this.verboseLogging ? Level.WARN : Level.DEBUG,
-                    "Compatibility level {} specified by {} is higher than the maximum level supported by this version of mixin ({}).",
-                    this.compatibilityLevel, this, CompatibilityLevel.MAX_SUPPORTED);
-        }
-        
-        MixinEnvironment.setCompatibilityLevel(this.compatibilityLevel);
+        this.initExtensions();
+        return true;
     }
 
     /**
@@ -613,18 +498,18 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
      * the current compatibility level is too low for the classes being
      * processed. The warning is only emitted at WARN for each new class version
      * and at DEBUG thereafter.
-     * 
+     *
      * <p>The logic here is that we only really care about supported class
      * features, but a version of mixin which doesn't actually support newer
      * features may well be able to operate with classes *compiled* with a newer
-     * JDK, but we don't actually know that for sure).
+     * JDK, but we don't actually know that for sure).</p>
      */
     void checkCompatibilityLevel(MixinInfo mixin, int majorVersion, int minorVersion) {
         if (majorVersion <= this.compatibilityLevel.getClassMajorVersion()) {
             return;
         }
-        
-        Level logLevel = this.verboseLogging && majorVersion > this.warnedClassVersion ? Level.WARN : Level.DEBUG;
+
+        Level logLevel = this.isVerboseLogging() && majorVersion > this.warnedClassVersion ? Level.WARN : Level.DEBUG;
         String message = majorVersion > CompatibilityLevel.MAX_SUPPORTED.getClassMajorVersion()
                 ? "the current version of Mixin" : "the declared compatibility level";
         this.warnedClassVersion = majorVersion;
@@ -632,39 +517,36 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
                 mixin, majorVersion, message, this.compatibilityLevel, this.compatibilityLevel.getClassMajorVersion());
     }
 
-    // AMS - temp
-    private MixinEnvironment parseSelector(String target, MixinEnvironment fallbackEnvironment) {
-        if (target != null) {
-            String[] selectors = target.split("[&\\| ]");
-            for (String sel : selectors) {
-                sel = sel.trim();
-                Pattern environmentSelector = Pattern.compile("^@env(?:ironment)?\\(([A-Z]+)\\)$");
-                Matcher environmentSelectorMatcher = environmentSelector.matcher(sel);
-                if (environmentSelectorMatcher.matches()) {
-                    // only parse first env selector
-                    return MixinEnvironment.getEnvironment(Phase.forName(environmentSelectorMatcher.group(1)));
-                }              
-            }
-            
-            Phase phase = Phase.forName(target);
-            if (phase != null) {
-                return MixinEnvironment.getEnvironment(phase);
-            }
-        }
-        return fallbackEnvironment;
-    }
-    
     private void initExtensions() {
         if (this.injectorOptions.injectionPoints != null) {
             for (String injectionPointClassName : this.injectorOptions.injectionPoints) {
                 this.initInjectionPoint(injectionPointClassName, this.injectorOptions.namespace);
             }
         }
-        
+
         if (this.injectorOptions.dynamicSelectors != null) {
             for (String dynamicSelectorClassName : this.injectorOptions.dynamicSelectors) {
                 this.initDynamicSelector(dynamicSelectorClassName, this.injectorOptions.namespace);
             }
+        }
+
+        if (this.tokenProviderClassNames != null) {
+            String namespace = this.source != null ? this.source.getId() : null;
+            for (String tokenProviderClassName : this.tokenProviderClassNames) {
+                this.initTokenProvider(tokenProviderClassName, namespace);
+            }
+        }
+    }
+
+    private void initTokenProvider(String className, String namespace) {
+        try {
+            Class<?> providerClass = this.findExtensionClass(className, IEnvironmentTokenProvider.class, "token provider");
+            if (providerClass != null) {
+                IEnvironmentTokenProvider provider = (IEnvironmentTokenProvider)providerClass.getDeclaredConstructor().newInstance();
+                this.env.registerTokenProvider(namespace, provider);
+            }
+        } catch (Throwable th) {
+            this.logger.catching(th);
         }
     }
 
@@ -680,7 +562,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
                             className, this, cnfe);
                     return;
                 }
-    
+
                 InjectionPoint.register((Class<? extends InjectionPoint>)injectionPointClass, namespace);
             }
         } catch (Throwable th) {
@@ -699,7 +581,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
             this.logger.catching(th);
         }
     }
-    
+
     private Class<?> findExtensionClass(String className, Class<?> superType, String extensionType) {
         Class<?> extensionClass = null;
         try {
@@ -708,7 +590,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
             this.logger.error("Unable to register {} {} for {}, the specified class was not found", extensionType, className, this, cnfe);
             return null;
         }
-        
+
         if (!superType.isAssignableFrom(extensionClass)) {
             this.logger.error("Unable to register {} {} for {}, class is not assignable to {}", extensionType, className, this, superType);
             return null;
@@ -716,67 +598,9 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
         return extensionClass;
     }
 
-    private boolean checkVersion() throws MixinInitialisationError {
-        if (this.version == null) {
-            // If the parent is non-null, then the version check has already been
-            // performed/warned at that level
-            if (this.parent != null && this.parent.version != null) {
-                return true;
-            }
-            // requiredFeatures can be used instead of minVersion going forward
-            if (this.requiredFeatures == null || this.requiredFeatures.isEmpty()) {
-                this.logger.error("Mixin config {} does not specify \"minVersion\" or \"requiredFeatures\" property", this.name);
-            }
-        }
-        
-        VersionNumber minVersion = VersionNumber.parse(this.version);
-        VersionNumber curVersion = VersionNumber.parse(this.env.getVersion());
-        if (minVersion.compareTo(curVersion) > 0) {
-            this.logger.warn("Mixin config {} requires mixin subsystem version {} but {} was found. The mixin config will not be applied.",
-                    this.name, minVersion, curVersion);
-            
-            if (this.required) {
-                throw new MixinInitialisationError("Required mixin config " + this.name + " requires mixin subsystem version " + minVersion);
-            }
-            
-            return false;
-        }
-        
-        return true;
-    }
-    
-    private boolean checkFeatures() throws MixinInitialisationError {
-        if (this.requiredFeatures == null || this.requiredFeatures.isEmpty()) {
-            return true;
-        }
-        
-        Set<String> missingFeatures = new LinkedHashSet<String>();
-        for (String featureId : this.requiredFeatures) {
-            featureId = featureId.trim().toUpperCase(Locale.ROOT);
-            if (!Feature.isActive(featureId)) {
-                missingFeatures.add(featureId);
-            }
-        }
-        
-        if (missingFeatures.isEmpty()) {
-            return true;
-        }
-        
-        String strMissingFeatures = Strings.join(", ", missingFeatures);
-        this.logger.warn("Mixin config {} requires features [{}] which are not available. The mixin config will not be applied.",
-                this.name, strMissingFeatures);
-        
-        if (this.required) {
-            throw new MixinInitialisationError("Required mixin config " + this.name + " requires features [" + strMissingFeatures
-                    + " which are not available");
-        }
-
-        return false;
-    }
-    
     /**
      * Add a new listener
-     * 
+     *
      * @param listener listener to add
      */
     void addListener(IListener listener) {
@@ -789,51 +613,9 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
     void onSelect() {
         this.plugin = new PluginHandle(this, this.service, this.pluginClassName);
         this.plugin.onLoad(Strings.nullToEmpty(this.mixinPackage));
-        
-        if (Strings.isNullOrEmpty(this.mixinPackage)) {
-            return;
-        }
 
-        if (!this.mixinPackage.endsWith(".")) {
+        if (!Strings.isNullOrEmpty(this.mixinPackage) && !this.mixinPackage.endsWith(".")) {
             this.mixinPackage += ".";
-        }
-        
-        boolean suppressRefMapWarning = false; 
-        
-        if (this.refMapperConfig == null) {
-            this.refMapperConfig = this.plugin.getRefMapperConfig();
-            
-            if (this.refMapperConfig == null) {
-                suppressRefMapWarning = true;
-                this.refMapperConfig = ReferenceMapper.DEFAULT_RESOURCE;
-            }
-        }
-        
-        this.refMapper = ReferenceMapper.read(this.refMapperConfig);
-        
-        if (!suppressRefMapWarning && this.refMapper.isDefault() && !this.env.getOption(Option.DISABLE_REFMAP)) {
-            this.logger.warn("Reference map '{}' for {} could not be read. If this is a development environment you can ignore this message",
-                    this.refMapperConfig, this);
-        }
-        
-        if (this.env.getOption(Option.REFMAP_REMAP)) {
-            this.refMapper = RemappingReferenceMapper.of(this.env, this.refMapper);
-        }
-
-        if (this.refMapperWrapper != null) {
-            String wrapperName = this.mixinPackage + this.refMapperWrapper;
-            try {
-                @SuppressWarnings("unchecked")
-                Class<IReferenceMapper> wrapperCls = (Class<IReferenceMapper>) this.service.getClassProvider().findClass(wrapperName, true);
-                Constructor<IReferenceMapper> ctr = wrapperCls.getConstructor(MixinEnvironment.class, IReferenceMapper.class);
-                this.refMapper = ctr.newInstance(this.env, this.refMapper);
-            } catch (ClassNotFoundException e) {
-                this.logger.error("Reference map wrapper '{}' could not be found: ", wrapperName, e);
-            } catch (ReflectiveOperationException e) {
-                this.logger.error("Reference map wrapper '{}' could not be created: ", wrapperName, e);
-            } catch (SecurityException e) {
-                this.logger.error("Reference map wrapper '{}' could not be created: ", wrapperName, e);
-            }
         }
     }
 
@@ -845,7 +627,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
      * have been spawned, because we will run the mixin bytecode through the
      * transformer chain and naturally we want this to happen at a point when we
      * can be reasonably sure that all transfomers have loaded.</p>
-     * 
+     *
      * <p>For this reason we will invoke the initialisation on the first call to
      * either the <em>hasMixinsFor()</em> or <em>getMixinsFor()</em> methods.
      * </p>
@@ -855,21 +637,15 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
             return;
         }
         this.prepared = true;
-        
-        this.prepareMixins("mixins", this.mixinClasses, false, extensions);
-        
-        switch (this.env.getSide()) {
-            case CLIENT:
-                this.prepareMixins("client", this.mixinClassesClient, false, extensions);
-                break;
-            case SERVER:
-                this.prepareMixins("server", this.mixinClassesServer, false, extensions);
-                break;
-            case UNKNOWN:
-                //$FALL-THROUGH$
-            default:
-                this.logger.warn("Mixin environment was unable to detect the current side, sided mixins will not be applied");
-                break;
+
+        Set<String> activeSides = this.service.getActiveSides();
+        this.activeAccessConfig = this.accessConfig.forSides(activeSides);
+
+        for (Map.Entry<String, List<String>> entry : this.mixinClassesBySide.entrySet()) {
+            String side = entry.getKey();
+            if (AccessConfig.isSideActive(side, activeSides)) {
+                this.prepareMixins(side, entry.getValue(), false, extensions);
+            }
         }
     }
     
@@ -1037,7 +813,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
     }
     
     MixinConfig getParent() {
-        return this.parent;
+        return null;
     }
     
     /* (non-Javadoc)
@@ -1165,12 +941,18 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
      * @return total enumerated mixins in set
      */
     int getDeclaredMixinCount() {
-        return MixinConfig.getCollectionSize(this.mixinClasses, this.mixinClassesClient, this.mixinClassesServer);
+        int total = 0;
+        for (List<String> classes : this.mixinClassesBySide.values()) {
+            if (classes != null) {
+                total += classes.size();
+            }
+        }
+        return total;
     }
 
     /**
      * Get the number of mixins actually initialised, for debug logging
-     * 
+     *
      * @return total enumerated mixins in set
      */
     int getMixinCount() {
@@ -1178,16 +960,33 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
     }
 
     /**
+     * Get the parsed {@link AccessConfig} for all sides declared in this config.
+     *
+     * @return access config (never {@code null})
+     */
+    AccessConfig getAccessConfig() {
+        return this.accessConfig;
+    }
+
+    /**
+     * Get the active-side filtered {@link AccessConfig} for this config.
+     *
+     * @return active access config (never {@code null})
+     */
+    AccessConfig getActiveAccessConfig() {
+        return this.activeAccessConfig;
+    }
+
+    /**
      * Get the list of mixin classes we will be applying
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     public List<String> getClasses() {
         if (Strings.isNullOrEmpty(this.mixinPackage)) {
             return Collections.<String>emptyList();
         }
 
         List<String> list = new ArrayList<String>();
-        for (List<String> classes : new List[] { this.mixinClasses, this.mixinClassesClient, this.mixinClassesServer} ) {
+        for (List<String> classes : this.mixinClassesBySide.values()) {
             if (classes != null) {
                 for (String className : classes) {
                     list.add(this.mixinPackage + className);
@@ -1198,22 +997,19 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
     }
 
     /**
-     * Get whether to propogate the source file attribute from a mixin onto the
-     * target class
+     * Get whether to propagate the source file attribute from a mixin onto the
+     * target class (legacy option removed; always returns {@code false}).
      */
     public boolean shouldSetSourceFile() {
-        return this.setSourceFile;
+        return false;
     }
-    
+
     /**
-     * Get the reference remapper for injectors
+     * Get the reference remapper for injectors (legacy refmaps removed; always
+     * returns {@link ReferenceMapper#DEFAULT_MAPPER}).
      */
     public IReferenceMapper getReferenceMapper() {
-        if (this.env.getOption(Option.DISABLE_REFMAP)) {
-            return ReferenceMapper.DEFAULT_MAPPER;
-        }
-        this.refMapper.setContext(this.env.getRefmapObfuscationContext());
-        return this.refMapper;
+        return ReferenceMapper.DEFAULT_MAPPER;
     }
     
     String remapClassName(String className, String reference) {
@@ -1303,14 +1099,14 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
      * Get the logging level for this config
      */
     public Level getLoggingLevel() {
-        return this.verboseLogging ? Level.INFO : Level.DEBUG;
+        return this.isVerboseLogging() ? Level.INFO : Level.DEBUG;
     }
-    
+
     /**
      * Get whether verbose logging is enabled
      */
     public boolean isVerboseLogging() {
-        return this.verboseLogging;
+        return this.env != null && this.env.getOption(Option.DEBUG_VERBOSE);
     }
 
     /**
@@ -1422,7 +1218,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
             if (resource == null) {
                 throw new IllegalArgumentException(String.format("The specified resource '%s' was invalid or could not be read", configFile));
             }
-            MixinConfig config = new Gson().fromJson(new InputStreamReader(resource), MixinConfig.class);
+            MixinConfig config = new Gson().fromJson(new InputStreamReader(resource, StandardCharsets.UTF_8), MixinConfig.class);
             config.setTargetScope(targetScope);
             if (config.onLoad(service, configFile, outer, source)) {
                 return config.getHandle();
@@ -1433,16 +1229,6 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
         } catch (Exception ex) {
             throw new IllegalArgumentException(String.format("The specified resource '%s' was invalid or could not be read", configFile), ex);
         }
-    }
-
-    private static int getCollectionSize(Collection<?>... collections) {
-        int total = 0;
-        for (Collection<?> collection : collections) {
-            if (collection != null) {
-                total += collection.size();
-            }
-        }
-        return total;
     }
 
 }

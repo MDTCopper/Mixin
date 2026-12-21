@@ -1150,6 +1150,24 @@ public final class MixinEnvironment implements ITokenProvider {
             }
             return sb.toString();
         }
+
+        /**
+         * Get the lowest {@link CompatibilityLevel} supporting the specified
+         * JVM class file version, or the latest level if none match.
+         *
+         * @param version JVM class file major version (e.g. {@code Opcodes.V17})
+         * @return matching {@link CompatibilityLevel}
+         */
+        public static CompatibilityLevel forClassVersion(int version) {
+            CompatibilityLevel latest = null;
+            for (CompatibilityLevel level : CompatibilityLevel.values()) {
+                if (level.getClassVersion() >= version) {
+                    return level;
+                }
+                latest = level;
+            }
+            return latest;
+        }
         
     }
     
@@ -1373,6 +1391,16 @@ public final class MixinEnvironment implements ITokenProvider {
      * List of token providers in this environment 
      */
     private final List<TokenProviderWrapper> tokenProviders = new ArrayList<TokenProviderWrapper>();
+
+    /**
+     * Map of normalized namespace to registered token provider classes
+     */
+    private final Map<String, Set<String>> namespacedTokenProviderClasses = new HashMap<String, Set<String>>();
+
+    /**
+     * Map of normalized namespace to registered token providers
+     */
+    private final Map<String, List<TokenProviderWrapper>> namespacedTokenProviders = new HashMap<String, List<TokenProviderWrapper>>();
     
     /**
      * Internal tokens defined by this environment
@@ -1542,6 +1570,34 @@ public final class MixinEnvironment implements ITokenProvider {
     }
 
     /**
+     * Add a new namespaced token provider class to this environment. If
+     * {@code namespace} is null or blank, registers the provider globally.
+     *
+     * @param namespace Namespace to register under (e.g. mod/source id)
+     * @param providerName Class name of the token provider to add
+     * @return fluent interface
+     */
+    public MixinEnvironment registerTokenProviderClass(String namespace, String providerName) {
+        if (namespace == null || namespace.trim().isEmpty()) {
+            return this.registerTokenProviderClass(providerName);
+        }
+        String ns = namespace.trim().toUpperCase(Locale.ROOT);
+        Set<String> classes = this.namespacedTokenProviderClasses.get(ns);
+        if (classes == null || !classes.contains(providerName)) {
+            try {
+                @SuppressWarnings("unchecked")
+                Class<? extends IEnvironmentTokenProvider> providerClass =
+                        (Class<? extends IEnvironmentTokenProvider>)this.service.getClassProvider().findClass(providerName, true);
+                IEnvironmentTokenProvider provider = providerClass.getDeclaredConstructor().newInstance();
+                this.registerTokenProvider(ns, provider);
+            } catch (Throwable th) {
+                MixinEnvironment.logger.error("Error instantiating " + providerName + " for namespace " + ns, th);
+            }
+        }
+        return this;
+    }
+
+    /**
      * Add a new token provider to this environment
      * 
      * @param provider Token provider to add
@@ -1559,26 +1615,154 @@ public final class MixinEnvironment implements ITokenProvider {
         
         return this;
     }
-    
+
     /**
-     * Get a token value from this environment
-     * 
-     * @param token Token to fetch
-     * @return token value or null if the token is not present in the
-     *      environment
+     * Add a new namespaced token provider to this environment. If
+     * {@code namespace} is null or blank, registers the provider globally.
+     *
+     * @param namespace Namespace to register under (e.g. mod/source id)
+     * @param provider Token provider to add
+     * @return fluent interface
      */
-    @Override
-    public Integer getToken(String token) {
-        token = token.toUpperCase(Locale.ROOT);
-        
+    public MixinEnvironment registerTokenProvider(String namespace, IEnvironmentTokenProvider provider) {
+        if (namespace == null || namespace.trim().isEmpty()) {
+            return this.registerTokenProvider(provider);
+        }
+        if (provider == null) {
+            return this;
+        }
+        String ns = namespace.trim().toUpperCase(Locale.ROOT);
+        Set<String> classes = this.namespacedTokenProviderClasses.get(ns);
+        if (classes == null) {
+            classes = new HashSet<String>();
+            this.namespacedTokenProviderClasses.put(ns, classes);
+        }
+        String providerName = provider.getClass().getName();
+        if (!classes.contains(providerName)) {
+            List<TokenProviderWrapper> providers = this.namespacedTokenProviders.get(ns);
+            if (providers == null) {
+                providers = new ArrayList<TokenProviderWrapper>();
+                this.namespacedTokenProviders.put(ns, providers);
+            }
+            TokenProviderWrapper wrapper = new TokenProviderWrapper(provider, this);
+            MixinEnvironment.logger.log(this.getVerboseLoggingLevel(), "Adding new token provider {} to {} (namespace={})", providerName, this, ns);
+            providers.add(wrapper);
+            classes.add(providerName);
+            Collections.sort(providers);
+        }
+        return this;
+    }
+    
+    private Integer getGlobalToken(String token) {
         for (TokenProviderWrapper provider : this.tokenProviders) {
             Integer value = provider.getToken(token);
             if (value != null) {
                 return value;
             }
         }
-        
         return this.internalTokens.get(token);
+    }
+
+    private Integer getNamespacedToken(String ns, String bare) {
+        List<TokenProviderWrapper> providers = this.namespacedTokenProviders.get(ns);
+        if (providers != null) {
+            for (TokenProviderWrapper provider : providers) {
+                Integer value = provider.getToken(bare);
+                if (value != null) {
+                    return value;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Get a token value from this environment
+     * 
+     * @param token Token to fetch (may be {@code :token} for global only, or
+     *      {@code namespace:token} for a specific namespace)
+     * @return token value or null if the token is not present in the
+     *      environment
+     */
+    @Override
+    public Integer getToken(String token) {
+        if (token == null) {
+            return null;
+        }
+        token = token.toUpperCase(Locale.ROOT);
+        int colon = token.lastIndexOf(':');
+        if (colon == 0 && token.length() > 1) {
+            return this.getGlobalToken(token.substring(1));
+        }
+        if (colon > 0 && colon < token.length() - 1) {
+            return this.getNamespacedToken(token.substring(0, colon), token.substring(colon + 1));
+        }
+        if (colon >= 0) {
+            return null;
+        }
+        return this.getGlobalToken(token);
+    }
+
+    /**
+     * Get a token value from this environment, checking {@code defaultNamespace}
+     * first for unprefixed tokens. A leading colon ({@code :TOKEN}) explicitly
+     * queries only global providers, bypassing {@code defaultNamespace}.
+     *
+     * @param token Token to fetch (may be {@code :token} or {@code namespace:token})
+     * @param defaultNamespace Namespace to check before falling back to global
+     *      providers for unprefixed tokens, or {@code null}
+     * @return token value or null if the token is not present
+     */
+    public Integer getToken(String token, String defaultNamespace) {
+        if (token == null) {
+            return null;
+        }
+        token = token.toUpperCase(Locale.ROOT);
+        int colon = token.lastIndexOf(':');
+        if (colon == 0 && token.length() > 1) {
+            return this.getGlobalToken(token.substring(1));
+        }
+        if (colon > 0 && colon < token.length() - 1) {
+            return this.getNamespacedToken(token.substring(0, colon), token.substring(colon + 1));
+        }
+        if (colon >= 0) {
+            return null;
+        }
+
+        if (defaultNamespace != null) {
+            String ns = defaultNamespace.trim().toUpperCase(Locale.ROOT);
+            if (!ns.isEmpty()) {
+                Integer local = this.getNamespacedToken(ns, token);
+                if (local != null) {
+                    return local;
+                }
+            }
+        }
+
+        return this.getGlobalToken(token);
+    }
+
+    /**
+     * Return an {@link ITokenProvider} view scoped to {@code defaultNamespace}
+     * for unprefixed token lookups.
+     *
+     * @param defaultNamespace Default namespace, or {@code null} for global only
+     * @return scoped token provider view
+     */
+    public ITokenProvider getTokenProvider(final String defaultNamespace) {
+        return new ITokenProvider() {
+            @Override
+            public Integer getToken(String token) {
+                return MixinEnvironment.this.getToken(token, defaultNamespace);
+            }
+
+            @Override
+            public String toString() {
+                return defaultNamespace != null && !defaultNamespace.isEmpty()
+                        ? MixinEnvironment.this.toString() + " (namespace=" + defaultNamespace + ")"
+                        : MixinEnvironment.this.toString();
+            }
+        };
     }
     
     /**

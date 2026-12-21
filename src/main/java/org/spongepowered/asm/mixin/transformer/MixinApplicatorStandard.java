@@ -40,6 +40,7 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.MixinEnvironment.Option;
 import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.extensibility.IActivityContext.IActivity;
+import org.spongepowered.asm.mixin.extensibility.IMixinConfigSource;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -54,6 +55,7 @@ import org.spongepowered.asm.mixin.transformer.ClassInfo.Field;
 import org.spongepowered.asm.mixin.transformer.ext.extensions.ExtensionClassExporter;
 import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
 import org.spongepowered.asm.mixin.transformer.meta.MixinRenamed;
+import org.spongepowered.asm.mixin.transformer.struct.Clinit;
 import org.spongepowered.asm.mixin.transformer.struct.Initialiser;
 import org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException;
 import org.spongepowered.asm.mixin.transformer.throwables.MixinApplicatorException;
@@ -137,6 +139,7 @@ class MixinApplicatorStandard {
      * Target class context 
      */
     protected final TargetClassContext context;
+    private Clinit targetClinit;
     
     /**
      * Target class name
@@ -218,11 +221,9 @@ class MixinApplicatorStandard {
         try {
             IActivity activity = this.activities.begin("PreApply Phase");
             IActivity preApplyActivity = this.activities.begin("Mixin");
-            for (MixinTargetContext context : mixinContexts) {
-                preApplyActivity.next(context.toString());
-                (current = context).preApply(this.targetName, this.targetClass);
-            }
+            this.preApply(preApplyActivity, mixinContexts);
             preApplyActivity.end();
+            this.targetClinit = null;
             
             for (ApplicatorPass pass : ApplicatorPass.values()) {
                 activity.next("%s Applicator Phase", pass);
@@ -282,6 +283,13 @@ class MixinApplicatorStandard {
 
         this.applySourceMap(this.context);
         this.context.processDebugTasks();
+    }
+
+    protected void preApply(IActivity preApplyActivity, List<MixinTargetContext> mixins) throws Exception {
+        for (MixinTargetContext context : mixins) {
+            preApplyActivity.next(context.toString());
+            context.preApply(this.targetName, this.targetClass);
+        }
     }
 
     /**
@@ -412,19 +420,23 @@ class MixinApplicatorStandard {
 
     protected void mergeNewFields(MixinTargetContext mixin) {
         for (FieldNode field : mixin.getFields()) {
-            FieldNode target = this.findTargetField(field);
-            if (target == null) {
-                // This is just a local field, so add it
-                this.targetClass.fields.add(field);
-                
-                if (field.signature != null) {
-                    if (this.mergeSignatures) {
-                        SignatureVisitor sv = mixin.getSignature().getRemapper();
-                        new SignatureReader(field.signature).accept(sv);
-                        field.signature = sv.toString();
-                    } else {
-                        field.signature = null;
-                    }
+            this.mergeNormalField(mixin, field, this.targetClass.fields.size());
+        }
+    }
+
+    protected void mergeNormalField(MixinTargetContext mixin, FieldNode field, int index) {
+        FieldNode target = this.findTargetField(field);
+        if (target == null) {
+            // This is just a local field, so add it
+            this.targetClass.fields.add(index, field);
+
+            if (field.signature != null) {
+                if (this.mergeSignatures) {
+                    SignatureVisitor sv = mixin.getSignature().getRemapper();
+                    new SignatureReader(field.signature).accept(sv);
+                    field.signature = sv.toString();
+                } else {
+                    field.signature = null;
                 }
             }
         }
@@ -670,29 +682,21 @@ class MixinApplicatorStandard {
         if (Type.getReturnType(method.desc) != Type.VOID_TYPE) {
             throw new IllegalArgumentException("Attempted to merge insns from a method which does not return void");
         }
-        
-        MethodNode target = this.findTargetMethod(method);
 
-        if (target != null) {
-            AbstractInsnNode returnNode = Bytecode.findInsn(target, Opcodes.RETURN);
-            
-            if (returnNode != null) {
-                Iterator<AbstractInsnNode> injectIter = method.instructions.iterator();
-                while (injectIter.hasNext()) {
-                    AbstractInsnNode insn = injectIter.next();
-                    if (!(insn instanceof LineNumberNode) && insn.getOpcode() != Opcodes.RETURN) {
-                        target.instructions.insertBefore(returnNode, insn);
-                    }
-                }
-                
-                target.maxLocals = Math.max(target.maxLocals, method.maxLocals);
-                target.maxStack = Math.max(target.maxStack, method.maxStack);
-            }
-            
-            return;
+        if (this.targetClinit == null) {
+            this.targetClinit = this.prepareOrCreateClinit();
         }
-        
-        this.targetClass.methods.add(method);
+        this.targetClinit.append(mixin.getInfo(), method);
+    }
+
+    protected Clinit prepareOrCreateClinit() {
+        MethodNode target = Bytecode.findMethod(this.targetClass, Constants.CLINIT, "()V");
+        if (target != null) {
+            return Clinit.prepare(this.context.getTargetMethod(target));
+        }
+        MethodNode created = new MethodNode(Opcodes.ACC_STATIC, Constants.CLINIT, "()V", null, null);
+        this.targetClass.methods.add(created);
+        return Clinit.prepare(this.context.getTargetMethod(created));
     }
 
     /**
@@ -811,7 +815,9 @@ class MixinApplicatorStandard {
         try {
             Constraint constraint = ConstraintParser.parse(annotation);
             try {
-                constraint.check(mixin.getEnvironment());
+                IMixinConfigSource source = mixin.getMixin().getConfig().getSource();
+                String namespace = source != null ? source.getId() : null;
+                constraint.check(mixin.getEnvironment().getTokenProvider(namespace));
             } catch (ConstraintViolationException ex) {
                 String message = String.format("Constraint violation: %s on %s in %s", ex.getMessage(), method, mixin);
                 this.logger.warn(message);

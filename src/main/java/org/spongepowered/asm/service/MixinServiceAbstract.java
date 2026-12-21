@@ -201,7 +201,7 @@ public abstract class MixinServiceAbstract implements IMixinService {
      * @see org.spongepowered.asm.service.IMixinService#getSideName()
      */
     @Override
-    public final String getSideName() {
+    public String getSideName() {
         if (this.sideName != null) {
             return this.sideName;
         }

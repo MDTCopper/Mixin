@@ -97,10 +97,8 @@ public class Initialiser {
      * receiving constructor. 
      */
     protected static final int[] OPCODE_BLACKLIST = {
-        Opcodes.RETURN, Opcodes.ILOAD, Opcodes.LLOAD, Opcodes.FLOAD, Opcodes.DLOAD, Opcodes.IALOAD, Opcodes.LALOAD, Opcodes.FALOAD, Opcodes.DALOAD,
-        Opcodes.AALOAD, Opcodes.BALOAD, Opcodes.CALOAD, Opcodes.SALOAD, Opcodes.ISTORE, Opcodes.LSTORE, Opcodes.FSTORE, Opcodes.DSTORE,
-        Opcodes.ASTORE, Opcodes.IASTORE, Opcodes.LASTORE, Opcodes.FASTORE, Opcodes.DASTORE, Opcodes.AASTORE, Opcodes.BASTORE, Opcodes.CASTORE,
-        Opcodes.SASTORE
+        Opcodes.RETURN, Opcodes.ILOAD, Opcodes.LLOAD, Opcodes.FLOAD, Opcodes.DLOAD,
+        Opcodes.ISTORE, Opcodes.LSTORE, Opcodes.FSTORE, Opcodes.DSTORE, Opcodes.ASTORE
     };
 
 
@@ -194,12 +192,10 @@ public class Initialiser {
         Map<LabelNode, LabelNode> labels = Bytecode.cloneLabels(ctor.insns);
         for (AbstractInsnNode node : this.insns) {
             if (node instanceof LabelNode) {
-                continue;
+                labels.put((LabelNode)node, new LabelNode());
             }
-            if (node instanceof JumpInsnNode) {
-                throw new InvalidMixinException(this.mixin, "Unsupported JUMP opcode in initialiser in " + this.mixin);
-            }
-            
+        }
+        for (AbstractInsnNode node : this.insns) {
             ctor.insertBefore(marker, node.clone(labels));
         }
     }

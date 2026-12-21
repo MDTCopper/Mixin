@@ -182,7 +182,7 @@ class MixinPreProcessorStandard {
             
             activity.next("Prepare method");
             for (MixinMethodNode mixinMethod : this.classNode.mixinMethods) {
-                Method method = this.mixin.getClassInfo().findMethod(mixinMethod);
+                Method method = this.mixin.getClassInfo().findMethod(mixinMethod, mixinMethod.access | ClassInfo.INCLUDE_INITIALISERS);
                 IActivity methodActivity = this.activities.begin(mixinMethod.toString());
                 this.prepareMethod(mixinMethod, method);
                 methodActivity.end();
@@ -446,7 +446,7 @@ class MixinPreProcessorStandard {
             mixinMethod.name = method.renameTo(target.name);
         }
         
-        if (Constants.CTOR.equals(target.name)) {
+        if (Constants.CTOR.equals(target.name) && !Constants.CTOR.equals(mixinMethod.name)) {
             throw new InvalidMixinException(this.mixin, String.format("Nice try! %s in %s cannot alias a constructor", mixinMethod.name, this.mixin));
         }
         
@@ -469,6 +469,11 @@ class MixinPreProcessorStandard {
     }
 
     private void conformVisibility(MixinTargetContext context, MixinMethodNode mixinMethod, SpecialMethod type, MethodNode target) {
+        if (Constants.CTOR.equals(mixinMethod.name)) {
+            // No need to change invocation opcodes
+            return;
+        }
+
         Visibility visTarget = Bytecode.getVisibility(target);
         Visibility visMethod = Bytecode.getVisibility(mixinMethod);
         if (visMethod.ordinal() >= visTarget.ordinal()) {
@@ -495,7 +500,7 @@ class MixinPreProcessorStandard {
     }
 
     protected Method getSpecialMethod(MixinMethodNode mixinMethod, SpecialMethod type) {
-        Method method = this.mixin.getClassInfo().findMethod(mixinMethod, ClassInfo.INCLUDE_ALL);
+        Method method = this.mixin.getClassInfo().findMethod(mixinMethod, ClassInfo.INCLUDE_ALL | ClassInfo.INCLUDE_INITIALISERS);
         this.checkMethodNotUnique(method, type);
         return method;
     }

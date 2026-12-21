@@ -34,7 +34,9 @@ import org.objectweb.asm.AnnotationVisitor;
 import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.commons.Remapper;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.InnerClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+import org.spongepowered.asm.mixin.transformer.ClassInfo.Field;
 import org.spongepowered.asm.mixin.transformer.ClassInfo.Method;
 import org.spongepowered.asm.mixin.transformer.ext.IClassGenerator;
 import org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException;
@@ -55,12 +57,12 @@ final class InnerClassGenerator implements IClassGenerator {
      * Information about an inner class instance. Implements {@link Remapper} so
      * that it can participate in the remapping process.
      */
-    static class InnerClassInfo extends Remapper implements ISyntheticClassInfo {
+    class InnerClassInfo extends Remapper implements ISyntheticClassInfo {
         
         /**
          * Mixin which provides this class
          */
-        private final IMixinInfo mixin;
+        private final MixinInfo mixin;
         
         /**
          * Target class info
@@ -97,7 +99,7 @@ final class InnerClassGenerator implements IClassGenerator {
          */
         private int loadCounter;
 
-        InnerClassInfo(IMixinInfo mixin, ClassInfo targetClass, ClassInfo nestHost, String originalName, String name, MixinInfo owner) {
+        InnerClassInfo(MixinInfo mixin, ClassInfo targetClass, ClassInfo nestHost, String originalName, String name, MixinInfo owner) {
             super(ASM.API_VERSION);
             this.mixin = mixin;
             this.targetClassInfo = targetClass;
@@ -154,8 +156,39 @@ final class InnerClassGenerator implements IClassGenerator {
         
         void accept(final ClassVisitor classVisitor) throws ClassNotFoundException, IOException {
             ClassNode classNode = MixinService.getService().getBytecodeProvider().getClassNode(this.originalName);
+            if (this.loadCounter == 0) {
+                this.mixin.validateInnerClass(classNode);
+            }
+            this.readInnerClasses(classNode);
             classNode.accept(classVisitor);
             this.loadCounter++;
+        }
+
+        private void readInnerClasses(ClassNode classNode) {
+            if (classNode.innerClasses == null) {
+                return;
+            }
+            for (InnerClassNode inner : classNode.innerClasses) {
+                if ((inner.outerName != null && this.findRemappedName(inner.outerName) != null)
+                        || inner.name.startsWith(this.mixin.getClassRef() + "$")) {
+                    InnerClassGenerator.this.registerInnerClass(this.owner, this.targetClassInfo, inner.name);
+                }
+            }
+        }
+
+        /**
+         * Used to remap fields which have been renamed while being applied to
+         * the target class or by an implementation of IRemapper.
+         */
+        @Override
+        public String mapFieldName(String owner, String name, String descriptor) {
+            if (this.ownerName.equals(owner)) {
+                Field field = this.owner.getClassInfo().findField(name, descriptor, ClassInfo.INCLUDE_ALL);
+                if (field != null) {
+                    return field.getName();
+                }
+            }
+            return super.mapFieldName(owner, name, descriptor);
         }
         
         /**
@@ -164,7 +197,7 @@ final class InnerClassGenerator implements IClassGenerator {
          */
         @Override
         public String mapMethodName(String owner, String name, String desc) {
-            if (this.ownerName.equalsIgnoreCase(owner)) {
+            if (this.ownerName.equals(owner)) {
                 Method method = this.owner.getClassInfo().findMethod(name, desc, ClassInfo.INCLUDE_ALL);
                 if (method != null) {
                     return method.getName();
@@ -172,16 +205,15 @@ final class InnerClassGenerator implements IClassGenerator {
             }
             return super.mapMethodName(owner, name, desc);
         }
-
+        
         /* (non-Javadoc)
          * @see org.objectweb.asm.commons.Remapper#map(java.lang.String)
          */
         @Override
         public String map(String key) {
-            if (this.originalName.equals(key)) {
-                return this.name;
-            } else if (this.ownerName.equals(key)) {
-                return this.targetClassInfo.getName();
+            String remappedName = this.findRemappedName(key);
+            if (remappedName != null) {
+                return remappedName;
             }
             return key;
         }
@@ -192,6 +224,14 @@ final class InnerClassGenerator implements IClassGenerator {
         @Override
         public String toString() {
             return this.name;
+        }
+
+        private String findRemappedName(String originalName) {
+            if (this.ownerName.equals(originalName)) {
+                return this.targetClassInfo.getName();
+            }
+            return InnerClassGenerator.this.innerClassNames.get(
+                    InnerClassGenerator.innerClassCoordinate(this.targetClassInfo.getScope(), this.owner, this.targetClassInfo, originalName));
         }
         
     }
@@ -230,21 +270,6 @@ final class InnerClassGenerator implements IClassGenerator {
             av.visit("mixin", this.info.getOwner().toString());
             av.visit("name", this.info.getOriginalName().substring(this.info.getOriginalName().lastIndexOf('/') + 1));
             av.visitEnd();
-        }
-        
-        /* (non-Javadoc)
-         * @see org.objectweb.asm.commons.RemappingClassAdapter
-         *      #visitInnerClass(java.lang.String, java.lang.String,
-         *      java.lang.String, int)
-         */
-        @Override
-        public void visitInnerClass(String name, String outerName, String innerName, int access) {
-            if (name.startsWith(this.info.getOriginalName() + "$")) {
-                throw new InvalidMixinException(this.info.getOwner(), "Found unsupported nested inner class " + name + " in "
-                        + this.info.getOriginalName());
-            }
-            
-            super.visitInnerClass(name, outerName, innerName, access);
         }
         
     }
@@ -319,7 +344,7 @@ final class InnerClassGenerator implements IClassGenerator {
      */
     void registerInnerClass(MixinInfo owner, ClassInfo targetClass, String innerClassName) {
         Object scope = targetClass.getScope();
-        ScopeKey coordinate = new ScopeKey(scope, String.format("%s:%s:%s", owner, innerClassName, targetClass.getName()));
+        ScopeKey coordinate = InnerClassGenerator.innerClassCoordinate(scope, owner, targetClass, innerClassName);
         String uniqueName = this.innerClassNames.get(coordinate);
         if (uniqueName != null) {
             return;
@@ -436,6 +461,10 @@ final class InnerClassGenerator implements IClassGenerator {
         }
         
         return InnerClassGenerator.clRemapper.getConstructor(ClassVisitor.class, Remapper.class).newInstance(cv, remapper);
+    }
+
+    private static ScopeKey innerClassCoordinate(Object scope, MixinInfo owner, ClassInfo targetClass, String innerClassName) {
+        return new ScopeKey(scope, String.format("%s:%s:%s", owner.getClassRef(), innerClassName, targetClass.getName()));
     }
 
 }

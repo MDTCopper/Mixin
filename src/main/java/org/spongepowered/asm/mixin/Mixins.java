@@ -108,6 +108,18 @@ public final class Mixins {
     public static void addConfiguration(String configFile, IMixinConfigSource source) {
         Mixins.createConfiguration(configFile, MixinEnvironment.getDefaultEnvironment(), source, null);
     }
+
+    /**
+     * Add a mixin configuration resource with an explicit config source and
+     * bound to a specific target container scope.
+     *
+     * @param configFile path to configuration resource
+     * @param source source of the configuration resource
+     * @param targetScope opaque target container scope, or {@code null} for unscoped
+     */
+    public static void addConfiguration(String configFile, IMixinConfigSource source, Object targetScope) {
+        Mixins.createConfiguration(configFile, null, source, targetScope);
+    }
     
     @Deprecated
     static void addConfiguration(String configFile, MixinEnvironment fallback) {

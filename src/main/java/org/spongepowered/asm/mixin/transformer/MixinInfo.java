@@ -106,7 +106,12 @@ class MixinInfo implements Comparable<MixinInfo>, IMixinInfo {
         /**
          * Type proxy
          */
-        PROXY
+        PROXY,
+
+        /**
+         * Enum extension mixin
+         */
+        ENUM_EXTENSION
         
     }
     
@@ -556,6 +561,9 @@ class MixinInfo implements Comparable<MixinInfo>, IMixinInfo {
 
         abstract MixinPreProcessorStandard createPreProcessor(MixinClassNode classNode);
 
+        void validateInnerClass(ClassNode innerClass) {
+        }
+
         /**
          * A standard mixin
          */
@@ -677,6 +685,39 @@ class MixinInfo implements Comparable<MixinInfo>, IMixinInfo {
             }
         }
 
+        /**
+         * An enum extension mixin
+         */
+        static class EnumExtension extends SubType {
+
+            EnumExtension(MixinInfo info) {
+                super(info, "@Mixin", false);
+            }
+
+            @Override
+            void validateTarget(String targetName, ClassInfo targetInfo) {
+                if (!targetInfo.isEnum()) {
+                    throw new InvalidMixinException(this.mixin, this.annotationType + " target type mismatch: "
+                            + targetName + " is not an enum in " + this);
+                }
+            }
+
+            @Override
+            void validate(State state, List<ClassInfo> targetClasses) {
+                EnumExtensionUtils.checkForGotchas(this.mixin, state.getValidationClassNode());
+            }
+
+            @Override
+            MixinPreProcessorStandard createPreProcessor(MixinClassNode classNode) {
+                return new MixinPreProcessorEnumExtension(this.mixin, classNode);
+            }
+
+            @Override
+            void validateInnerClass(ClassNode innerClass) {
+                EnumExtensionUtils.checkForGotchas(this.mixin, innerClass);
+            }
+        }
+
         static SubType getTypeFor(MixinInfo mixin) {
             Variant variant = MixinInfo.getVariant(mixin.getClassInfo());
             switch (variant) {
@@ -686,6 +727,8 @@ class MixinInfo implements Comparable<MixinInfo>, IMixinInfo {
                     return new SubType.Interface(mixin);
                 case ACCESSOR:
                     return new SubType.Accessor(mixin);
+                case ENUM_EXTENSION:
+                    return new SubType.EnumExtension(mixin);
                 default:
                     throw new IllegalStateException("Unsupported Mixin variant " + variant + " for " + mixin);
             }
@@ -920,6 +963,14 @@ class MixinInfo implements Comparable<MixinInfo>, IMixinInfo {
         } finally {
             this.pendingState = null;
         }
+    }
+
+    void validateInnerClass(ClassNode innerClass) {
+        this.type.validateInnerClass(innerClass);
+    }
+
+    int getClassVersion() {
+        return this.getState().getClassNode().version;
     }
 
     /**
@@ -1417,6 +1468,10 @@ class MixinInfo implements Comparable<MixinInfo>, IMixinInfo {
 //            return Variant.PROXY;
 //        }
         
+        if (classInfo.isEnum()) {
+            return Variant.ENUM_EXTENSION;
+        }
+
         if (!classInfo.isInterface()) {
             return Variant.STANDARD;
         }

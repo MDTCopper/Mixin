@@ -41,7 +41,7 @@ ext.commit = project.hasProperty("commit") ? commit : 'unknown'
 ext.asmVersion = project.hasProperty("asmVersion") ? asmVersion : '6.2'
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(ciSystem == 'unknown' ? 16 : 8)
+    toolchain.languageVersion = JavaLanguageVersion.of(ciSystem == 'unknown' ? Integer.parseInt(JavaVersion.current().majorVersion) : 8)
 }
 
 // Project repositories
@@ -52,6 +52,10 @@ repositories {
 
 configurations {
     stagingJar
+    bundle
+
+    implementation.extendsFrom bundle
+    stagingJar.extendsFrom bundle
 
     agentImplementation         .extendsFrom implementation
 }
@@ -91,6 +95,7 @@ dependencies {
     def guava = 'com.google.guava:guava:21.0' // from mc1.12 onwards
     
     implementation 'com.google.code.gson:gson:2.2.4'
+    bundle 'io.github.llamalad7:mixinextras-common:0.5.4'
     if (Float.parseFloat(asmVersion.split("\\.")[0]) < 6) {
         implementation "org.ow2.asm:asm-debug-all:$asmVersion"
     }
@@ -104,6 +109,10 @@ dependencies {
     
     // asm bridge
     legacyImplementation "org.ow2.asm:asm-tree:$asmVersion"
+
+    // Unit tests
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation sourceSets.legacy.output
 }
 
 eclipse {
@@ -177,13 +186,18 @@ tasks.withType(JavaCompile) {
 
 project.sourceSets.each { set -> {
     if (set.ext.has("languageVersion")) {
+        def targetToolchain = ciSystem == 'unknown' ? Integer.parseInt(JavaVersion.current().majorVersion) : set.ext.languageVersion
         project.tasks[set.compileJavaTaskName].javaCompiler = javaToolchains.compilerFor {
-            languageVersion = JavaLanguageVersion.of(set.ext.languageVersion)
+            languageVersion = JavaLanguageVersion.of(targetToolchain)
         }
     } 
     if (set.ext.has("compatibility")) {
-        project.tasks[set.compileJavaTaskName].sourceCompatibility = set.ext.compatibility
-        project.tasks[set.compileJavaTaskName].targetCompatibility = set.ext.compatibility
+        def compat = set.ext.compatibility
+        if (ciSystem == 'unknown' && compat == '1.6' && JavaVersion.current().compareTo(JavaVersion.VERSION_12) >= 0) {
+            compat = '1.8'
+        }
+        project.tasks[set.compileJavaTaskName].sourceCompatibility = compat
+        project.tasks[set.compileJavaTaskName].targetCompatibility = compat
     }
 }}
 

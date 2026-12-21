@@ -34,6 +34,7 @@ import org.spongepowered.asm.launch.platform.MixinPlatformManager;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.MixinEnvironment.Phase;
 import org.spongepowered.asm.mixin.throwables.MixinError;
+import com.llamalad7.mixinextras.MixinExtrasBootstrap;
 import org.spongepowered.asm.service.IMixinInternal;
 import org.spongepowered.asm.service.IMixinService;
 import org.spongepowered.asm.service.MixinService;
@@ -195,6 +196,9 @@ public abstract class MixinBootstrap {
         if (MixinBootstrap.initState) {
             MixinBootstrap.getPlatform().prepare(args);
             MixinService.getService().init();
+        }
+        if (MixinEnvironment.getCurrentEnvironment().getActiveTransformer() != null) {
+            MixinExtrasBootstrap.init();
         }
     }
 
