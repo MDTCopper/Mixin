@@ -244,8 +244,12 @@ class MixinProcessor {
      */
     public void audit(MixinEnvironment environment) {
         ILogger auditLogger = MixinService.getService().getLogger("mixin.audit");
+        Object activeScope = MixinScope.get();
 
         for (MixinConfig config : this.configs) {
+            if (activeScope != null && !config.matchesScope(activeScope)) {
+                continue;
+            }
             Set<String> unhandled = new HashSet<String>(config.getUnhandledTargets());
             Object prevScope = MixinScope.push(config.getTargetScope());
             try {
@@ -263,6 +267,9 @@ class MixinProcessor {
         }
         
         for (MixinConfig config : this.configs) {
+            if (activeScope != null && !config.matchesScope(activeScope)) {
+                continue;
+            }
             for (String target : config.getUnhandledTargets()) {
                 ClassAlreadyLoadedException ex = new ClassAlreadyLoadedException(target + " was already classloaded");
                 auditLogger.error("Could not force-load " + target, ex);
