@@ -175,4 +175,26 @@ public class Config {
         return MixinConfig.create(configFile, MixinEnvironment.getDefaultEnvironment(), source, null);
     }
 
+    /**
+     * Factory method, create a config directly from an in-memory JSON string bound to a target scope.
+     */
+    public static Config createFromJson(String configName, String configJson, MixinEnvironment outer, IMixinConfigSource source, IMixinScope targetScope) {
+        ScopeKey key = new ScopeKey(targetScope, configName);
+        Config config = Config.allConfigs.get(key);
+        if (config != null) {
+            return config;
+        }
+
+        try {
+            config = MixinConfig.createFromJson(configName, configJson, outer, source, targetScope);
+            if (config != null) {
+                Config.allConfigs.put(key, config);
+            }
+        } catch (Exception ex) {
+            throw new MixinInitialisationError("Error initialising mixin config " + configName, ex);
+        }
+
+        return config;
+    }
+
 }

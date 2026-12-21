@@ -26,6 +26,7 @@ package org.spongepowered.asm.mixin.transformer;
 
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
@@ -1229,6 +1230,25 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
             throw ex;
         } catch (Exception ex) {
             throw new IllegalArgumentException(String.format("The specified resource '%s' was invalid or could not be read", configFile), ex);
+        }
+    }
+
+    static Config createFromJson(String configName, String configJson, MixinEnvironment outer, IMixinConfigSource source, IMixinScope targetScope) {
+        try {
+            IMixinService service = MixinService.getService();
+            if (configJson == null) {
+                throw new IllegalArgumentException(String.format("The specified mixin config '%s' had null JSON content", configName));
+            }
+            MixinConfig config = new Gson().fromJson(new StringReader(configJson), MixinConfig.class);
+            config.setTargetScope(targetScope);
+            if (config.onLoad(service, configName, outer, source)) {
+                return config.getHandle();
+            }
+            return null;
+        } catch (IllegalArgumentException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalArgumentException(String.format("The specified mixin config '%s' was invalid or could not be read", configName), ex);
         }
     }
 

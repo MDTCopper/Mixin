@@ -24,6 +24,7 @@
  */
 package org.spongepowered.asm.mixin;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -37,6 +38,7 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.mixin.transformer.ClassInfo;
 import org.spongepowered.asm.mixin.transformer.Config;
 import org.spongepowered.asm.service.IMixinScope;
+import org.spongepowered.asm.service.MixinConfigEntry;
 import org.spongepowered.asm.service.MixinService;
 
 /**
@@ -120,6 +122,58 @@ public final class Mixins {
      */
     public static void addConfiguration(String configFile, IMixinConfigSource source, IMixinScope targetScope) {
         Mixins.createConfiguration(configFile, null, source, targetScope);
+    }
+
+    /**
+     * Add an in-memory mixin configuration entry bound to a target container scope.
+     *
+     * @param entry configuration entry containing raw JSON and optional source scope
+     * @param targetScope target container scope, or {@code null} for unscoped
+     */
+    public static void addConfiguration(MixinConfigEntry entry, IMixinScope targetScope) {
+        if (entry == null) {
+            return;
+        }
+        final String sourceId = entry.source != null && entry.source.getName() != null
+                ? entry.source.getName() : "unknown";
+        String targetName = targetScope != null && targetScope.getName() != null
+                ? targetScope.getName() : "default";
+        String configName = entry.name != null && !entry.name.isEmpty()
+                ? entry.name
+                : targetName + "/" + sourceId;
+        IMixinConfigSource source = new IMixinConfigSource() {
+            @Override
+            public String getId() {
+                return sourceId;
+            }
+
+            @Override
+            public String getDescription() {
+                return sourceId;
+            }
+        };
+        Config config = null;
+        try {
+            config = Config.createFromJson(configName, entry.config, null, source, targetScope);
+        } catch (Exception ex) {
+            Mixins.logger.error("Error encountered reading mixin config " + configName + ": " + ex.getClass().getName() + " " + ex.getMessage(), ex);
+        }
+        Mixins.registerConfiguration(config);
+    }
+
+    /**
+     * Add multiple in-memory mixin configuration entries bound to a target container scope.
+     *
+     * @param entries configuration entries to register
+     * @param targetScope target container scope, or {@code null} for unscoped
+     */
+    public static void addConfigurations(Collection<MixinConfigEntry> entries, IMixinScope targetScope) {
+        if (entries == null) {
+            return;
+        }
+        for (MixinConfigEntry entry : entries) {
+            Mixins.addConfiguration(entry, targetScope);
+        }
     }
     
     @Deprecated
