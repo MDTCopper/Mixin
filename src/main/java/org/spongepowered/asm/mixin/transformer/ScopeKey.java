@@ -28,14 +28,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import org.spongepowered.asm.service.IMixinScope;
+
 /**
  * Composite cache/lookup key pairing an opaque container scope with a class/member name.
  */
 final class ScopeKey {
-    final Object scope;
+    final IMixinScope scope;
     final String name;
 
-    ScopeKey(Object scope, String name) {
+    ScopeKey(IMixinScope scope, String name) {
         this.scope = scope;
         this.name = name;
     }
@@ -49,7 +51,7 @@ final class ScopeKey {
      * @param <V> value type
      * @return matching value, or {@code null} if absent
      */
-    static <V> V getScoped(Map<ScopeKey, V> map, Object scope, String name) {
+    static <V> V getScoped(Map<ScopeKey, V> map, IMixinScope scope, String name) {
         V value = map.get(new ScopeKey(scope, name));
         if (value == null && scope != null) {
             value = map.get(new ScopeKey(null, name));
@@ -65,7 +67,7 @@ final class ScopeKey {
      * @param name class or member name
      * @return true if present in {@code scope} or unscoped
      */
-    static boolean containsScoped(Set<ScopeKey> set, Object scope, String name) {
+    static boolean containsScoped(Set<ScopeKey> set, IMixinScope scope, String name) {
         return set.contains(new ScopeKey(scope, name))
                 || (scope != null && set.contains(new ScopeKey(null, name)));
     }

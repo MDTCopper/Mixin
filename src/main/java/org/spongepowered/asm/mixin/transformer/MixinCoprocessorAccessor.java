@@ -42,6 +42,7 @@ import org.spongepowered.asm.mixin.transformer.MixinInfo.MixinClassNode;
 import org.spongepowered.asm.mixin.transformer.MixinInfo.MixinMethodNode;
 import org.spongepowered.asm.mixin.transformer.meta.MixinProxy;
 import org.spongepowered.asm.mixin.transformer.throwables.MixinTransformerError;
+import org.spongepowered.asm.service.IMixinScope;
 import org.spongepowered.asm.service.MixinScope;
 import org.spongepowered.asm.util.Annotations;
 import org.spongepowered.asm.util.Bytecode;
@@ -91,7 +92,7 @@ class MixinCoprocessorAccessor extends MixinCoprocessor {
         if (!MixinEnvironment.getCompatibilityLevel().supports(LanguageFeatures.METHODS_IN_INTERFACES)) {
             return ProcessResult.NONE;
         }
-        Object scope = MixinScope.get();
+        IMixinScope scope = MixinScope.get();
         MixinInfo mixin = ScopeKey.getScoped(this.accessorMixins, scope, className);
         if (mixin == null) {
             return ProcessResult.NONE;

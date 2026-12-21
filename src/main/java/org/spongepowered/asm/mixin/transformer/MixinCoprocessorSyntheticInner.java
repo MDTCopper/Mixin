@@ -31,6 +31,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldNode;
 import org.objectweb.asm.tree.MethodNode;
+import org.spongepowered.asm.service.IMixinScope;
 import org.spongepowered.asm.service.MixinScope;
 
 /**
@@ -60,7 +61,7 @@ class MixinCoprocessorSyntheticInner extends MixinCoprocessor {
     
     @Override
     public void onInit(MixinInfo mixin) {
-        Object scope = mixin.getClassInfo().getScope();
+        IMixinScope scope = mixin.getClassInfo().getScope();
         for (String innerClass : mixin.getSyntheticInnerClasses()) {
             this.registerSyntheticInner(scope, innerClass.replace('/', '.'));
         }
@@ -70,7 +71,7 @@ class MixinCoprocessorSyntheticInner extends MixinCoprocessor {
         this.registerSyntheticInner(null, className);
     }
 
-    void registerSyntheticInner(Object scope, String className) {
+    void registerSyntheticInner(IMixinScope scope, String className) {
         this.syntheticInnerClasses.add(new ScopeKey(scope, className));
     }
 
@@ -81,7 +82,7 @@ class MixinCoprocessorSyntheticInner extends MixinCoprocessor {
      */
     @Override
     ProcessResult process(String className, ClassNode classNode) {
-        Object scope = MixinScope.get();
+        IMixinScope scope = MixinScope.get();
         if (!ScopeKey.containsScoped(this.syntheticInnerClasses, scope, className)) {
             return ProcessResult.NONE;
         }

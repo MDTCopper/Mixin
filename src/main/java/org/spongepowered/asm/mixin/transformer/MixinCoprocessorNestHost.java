@@ -35,6 +35,7 @@ import java.util.Set;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.transformer.throwables.MixinTransformerError;
+import org.spongepowered.asm.service.IMixinScope;
 import org.spongepowered.asm.service.MixinScope;
 import org.spongepowered.asm.util.LanguageFeatures;
 import org.spongepowered.asm.util.asm.ClassNodeAdapter;
@@ -66,7 +67,7 @@ class MixinCoprocessorNestHost extends MixinCoprocessor {
         this.registerNestMember(null, hostName, memberName);
     }
 
-    void registerNestMember(Object hostScope, String hostName, String memberName) {
+    void registerNestMember(IMixinScope hostScope, String hostName, String memberName) {
         ScopeKey key = new ScopeKey(hostScope, hostName);
         Set<String> nestMembers = this.nestHosts.get(key);
         if (nestMembers == null) {
@@ -82,7 +83,7 @@ class MixinCoprocessorNestHost extends MixinCoprocessor {
 
     @Override
     boolean postProcess(String className, ClassNode classNode) {
-        Object scope = MixinScope.get();
+        IMixinScope scope = MixinScope.get();
         Set<String> newMembers = ScopeKey.getScoped(this.nestHosts, scope, className);
         if (newMembers == null) {
             return false;

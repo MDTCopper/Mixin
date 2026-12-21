@@ -41,6 +41,7 @@ import org.spongepowered.asm.mixin.transformer.ClassInfo.Method;
 import org.spongepowered.asm.mixin.transformer.ext.IClassGenerator;
 import org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException;
 import org.spongepowered.asm.service.ISyntheticClassInfo;
+import org.spongepowered.asm.service.IMixinScope;
 import org.spongepowered.asm.service.MixinScope;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.IConsumer;
@@ -343,7 +344,7 @@ final class InnerClassGenerator implements IClassGenerator {
      * @param innerClassName Original inner class name
      */
     void registerInnerClass(MixinInfo owner, ClassInfo targetClass, String innerClassName) {
-        Object scope = targetClass.getScope();
+        IMixinScope scope = targetClass.getScope();
         ScopeKey coordinate = InnerClassGenerator.innerClassCoordinate(scope, owner, targetClass, innerClassName);
         String uniqueName = this.innerClassNames.get(coordinate);
         if (uniqueName != null) {
@@ -463,7 +464,7 @@ final class InnerClassGenerator implements IClassGenerator {
         return InnerClassGenerator.clRemapper.getConstructor(ClassVisitor.class, Remapper.class).newInstance(cv, remapper);
     }
 
-    private static ScopeKey innerClassCoordinate(Object scope, MixinInfo owner, ClassInfo targetClass, String innerClassName) {
+    private static ScopeKey innerClassCoordinate(IMixinScope scope, MixinInfo owner, ClassInfo targetClass, String innerClassName) {
         return new ScopeKey(scope, String.format("%s:%s:%s", owner.getClassRef(), innerClassName, targetClass.getName()));
     }
 

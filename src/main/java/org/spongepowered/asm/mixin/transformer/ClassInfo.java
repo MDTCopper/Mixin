@@ -60,6 +60,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.transformer.ClassInfo.Member.Type;
 import org.spongepowered.asm.mixin.transformer.MixinInfo.MixinClassNode;
 import org.spongepowered.asm.service.IClassBytecodeProvider;
+import org.spongepowered.asm.service.IMixinScope;
 import org.spongepowered.asm.service.MixinScope;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.Annotations;
@@ -692,7 +693,7 @@ public final class ClassInfo {
     /**
      * Opaque defining container/scope handle (null for java/lang/Object or flat classpath)
      */
-    private final Object scope;
+    private final IMixinScope scope;
 
     /**
      * Class name (binary name)
@@ -846,7 +847,7 @@ public final class ClassInfo {
      *
      * @param classNode Class node to inspect
      */
-    private ClassInfo(ClassNode classNode, Object scope) {
+    private ClassInfo(ClassNode classNode, IMixinScope scope) {
         Section timer = ClassInfo.profiler.begin(Profiler.ROOT, "class.meta");
         try {
             this.scope = scope;
@@ -1107,7 +1108,7 @@ public final class ClassInfo {
      *
      * @return scope handle or null if unscoped
      */
-    public Object getScope() {
+    public IMixinScope getScope() {
         return this.scope;
     }
 
@@ -2039,11 +2040,11 @@ public final class ClassInfo {
      * @return ClassInfo instance for the supplied classNode
      */
     static ClassInfo fromClassNode(ClassNode classNode) {
-        Object rootScope = MixinScope.get();
+        IMixinScope rootScope = MixinScope.get();
         return ClassInfo.fromClassNode(classNode, rootScope);
     }
 
-    static ClassInfo fromClassNode(ClassNode classNode, Object scope) {
+    static ClassInfo fromClassNode(ClassNode classNode, IMixinScope scope) {
         ScopeKey key = new ScopeKey(scope, classNode.name);
         ClassInfo info = ClassInfo.cache.get(key);
         if (info == null || info == ClassInfo.MISSING) {
@@ -2071,7 +2072,7 @@ public final class ClassInfo {
      *      name cannot be resolved for some reason
      */
     public static ClassInfo forName(String className) {
-        Object rootScope = MixinScope.get();
+        IMixinScope rootScope = MixinScope.get();
         return ClassInfo.forName(className, rootScope, false);
     }
 
@@ -2082,7 +2083,7 @@ public final class ClassInfo {
      * @return ClassInfo for the specified class name or null if not found
      */
     public static ClassInfo forNameQuiet(String className) {
-        Object rootScope = MixinScope.get();
+        IMixinScope rootScope = MixinScope.get();
         return ClassInfo.forName(className, rootScope, true);
     }
 
@@ -2093,11 +2094,11 @@ public final class ClassInfo {
      * @param fromScope Opaque defining scope handle, or null for flat classpath
      * @return ClassInfo for the specified class name or null if not found
      */
-    public static ClassInfo forName(String className, Object fromScope) {
+    public static ClassInfo forName(String className, IMixinScope fromScope) {
         return ClassInfo.forName(className, fromScope, false);
     }
 
-    private static ClassInfo forName(String className, Object fromScope, boolean quiet) {
+    private static ClassInfo forName(String className, IMixinScope fromScope, boolean quiet) {
         className = className.replace('.', '/');
         if (ClassInfo.JAVA_LANG_OBJECT.equals(className)) {
             return ClassInfo.OBJECT;
@@ -2198,7 +2199,7 @@ public final class ClassInfo {
      *      class does not have an entry in the cache
      */
     public static ClassInfo fromCache(String className) {
-        Object rootScope = MixinScope.get();
+        IMixinScope rootScope = MixinScope.get();
         ClassInfo info = ClassInfo.cache.get(new ScopeKey(rootScope, className.replace('.', '/')));
         return info == ClassInfo.MISSING ? null : info;
     }

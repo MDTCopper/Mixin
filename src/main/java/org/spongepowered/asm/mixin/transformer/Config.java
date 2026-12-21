@@ -32,6 +32,7 @@ import org.spongepowered.asm.launch.MixinInitialisationError;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfig;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigSource;
+import org.spongepowered.asm.service.IMixinScope;
 
 /**
  * Handle for marshalling mixin configs outside of the transformer package
@@ -140,7 +141,7 @@ public class Config {
      * Factory method, create a config bound to an optional target container scope.
      */
     @Deprecated
-    public static Config create(String configFile, MixinEnvironment outer, IMixinConfigSource source, Object targetScope) {
+    public static Config create(String configFile, MixinEnvironment outer, IMixinConfigSource source, IMixinScope targetScope) {
         ScopeKey key = new ScopeKey(targetScope, configFile);
         Config config = Config.allConfigs.get(key);
         if (config != null) {

@@ -51,6 +51,7 @@ import org.spongepowered.asm.mixin.refmap.IReferenceMapper;
 import org.spongepowered.asm.mixin.refmap.ReferenceMapper;
 import org.spongepowered.asm.mixin.transformer.ext.Extensions;
 import org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException;
+import org.spongepowered.asm.service.IMixinScope;
 import org.spongepowered.asm.service.IMixinService;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.tweaker.AccessConfig;
@@ -222,7 +223,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
     /**
      * Opaque target container scope this config applies to (null = unscoped/all)
      */
-    private transient Object targetScope;
+    private transient IMixinScope targetScope;
 
     /**
      * Wrapper for optional {@code options.mixin} configuration settings
@@ -762,7 +763,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
      *
      * @return target scope handle, or {@code null} if unscoped
      */
-    Object getTargetScope() {
+    IMixinScope getTargetScope() {
         return this.targetScope;
     }
 
@@ -771,7 +772,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
      *
      * @param targetScope target scope handle, or {@code null} if unscoped
      */
-    void setTargetScope(Object targetScope) {
+    void setTargetScope(IMixinScope targetScope) {
         this.targetScope = targetScope;
     }
 
@@ -781,7 +782,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
      * @param scope active scope handle
      * @return true if this config is unscoped or matches {@code scope}
      */
-    boolean matchesScope(Object scope) {
+    boolean matchesScope(IMixinScope scope) {
         return this.targetScope == null || Objects.equals(this.targetScope, scope);
     }
 
@@ -1211,7 +1212,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
         return MixinConfig.create(configFile, outer, source, null);
     }
 
-    static Config create(String configFile, MixinEnvironment outer, IMixinConfigSource source, Object targetScope) {
+    static Config create(String configFile, MixinEnvironment outer, IMixinConfigSource source, IMixinScope targetScope) {
         try {
             IMixinService service = MixinService.getService();
             InputStream resource = service.getResourceAsStream(configFile);

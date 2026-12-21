@@ -67,6 +67,7 @@ import org.spongepowered.asm.mixin.transformer.throwables.MixinReloadException;
 import org.spongepowered.asm.mixin.transformer.throwables.MixinTargetAlreadyLoadedException;
 import org.spongepowered.asm.service.IClassBytecodeProvider;
 import org.spongepowered.asm.service.IClassTracker;
+import org.spongepowered.asm.service.IMixinScope;
 import org.spongepowered.asm.service.IMixinService;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.Annotations;
@@ -791,7 +792,7 @@ class MixinInfo implements Comparable<MixinInfo>, IMixinInfo {
     /**
      * Defining container scope of this mixin class itself
      */
-    private transient Object sourceScope;
+    private transient IMixinScope sourceScope;
     
     /**
      * Simple name 

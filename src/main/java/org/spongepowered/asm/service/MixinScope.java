@@ -30,28 +30,28 @@ package org.spongepowered.asm.service;
  */
 public final class MixinScope {
 
-    private static final ThreadLocal<Object> activeScope = new ThreadLocal<Object>();
+    private static final ThreadLocal<IMixinScope> activeScope = new ThreadLocal<IMixinScope>();
 
     private MixinScope() {
     }
 
     /**
-     * Returns the current thread's active root scope handle, or {@code null} if unscoped.
+     * Returns the current thread's active root scope, or {@code null} if unscoped.
      *
-     * @return current root scope handle, or {@code null}
+     * @return current root scope, or {@code null}
      */
-    public static Object get() {
+    public static IMixinScope get() {
         return MixinScope.activeScope.get();
     }
 
     /**
-     * Pushes a temporary root scope for the current thread, returning the previous scope handle.
+     * Pushes a temporary root scope for the current thread, returning the previous scope.
      *
-     * @param scope new root scope handle to activate, or {@code null}
-     * @return previous root scope handle
+     * @param scope new root scope to activate, or {@code null}
+     * @return previous root scope
      */
-    public static Object push(Object scope) {
-        Object previous = MixinScope.activeScope.get();
+    public static IMixinScope push(IMixinScope scope) {
+        IMixinScope previous = MixinScope.activeScope.get();
         if (scope == null) {
             MixinScope.activeScope.remove();
         } else {
@@ -61,11 +61,11 @@ public final class MixinScope {
     }
 
     /**
-     * Restores the root scope returned by {@link #push(Object)}.
+     * Restores the root scope returned by {@link #push(IMixinScope)}.
      *
-     * @param previousScope previous root scope handle to restore
+     * @param previousScope previous root scope to restore
      */
-    public static void pop(Object previousScope) {
+    public static void pop(IMixinScope previousScope) {
         if (previousScope == null) {
             MixinScope.activeScope.remove();
         } else {

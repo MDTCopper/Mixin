@@ -36,6 +36,7 @@ import org.spongepowered.asm.mixin.extensibility.IMixinConfigSource;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.mixin.transformer.ClassInfo;
 import org.spongepowered.asm.mixin.transformer.Config;
+import org.spongepowered.asm.service.IMixinScope;
 import org.spongepowered.asm.service.MixinService;
 
 /**
@@ -95,7 +96,7 @@ public final class Mixins {
      * @param configFile path to configuration resource
      * @param targetScope opaque target container scope, or {@code null} for unscoped
      */
-    public static void addConfiguration(String configFile, Object targetScope) {
+    public static void addConfiguration(String configFile, IMixinScope targetScope) {
         Mixins.createConfiguration(configFile, null, null, targetScope);
     }
     
@@ -117,7 +118,7 @@ public final class Mixins {
      * @param source source of the configuration resource
      * @param targetScope opaque target container scope, or {@code null} for unscoped
      */
-    public static void addConfiguration(String configFile, IMixinConfigSource source, Object targetScope) {
+    public static void addConfiguration(String configFile, IMixinConfigSource source, IMixinScope targetScope) {
         Mixins.createConfiguration(configFile, null, source, targetScope);
     }
     
@@ -127,7 +128,7 @@ public final class Mixins {
     }
 
     @SuppressWarnings("deprecation")
-    private static void createConfiguration(String configFile, MixinEnvironment fallback, IMixinConfigSource source, Object targetScope) {
+    private static void createConfiguration(String configFile, MixinEnvironment fallback, IMixinConfigSource source, IMixinScope targetScope) {
         Config config = null;
         
         try {

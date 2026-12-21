@@ -228,8 +228,8 @@ public interface IMixinService {
      * @param scope active scope handle from {@link MixinScope#get()}, or {@code null}
      * @return scope name, or {@code null} if unscoped
      */
-    public default String getScopeName(Object scope) {
-        return scope != null ? scope.toString() : null;
+    public default String getScopeName(IMixinScope scope) {
+        return scope != null ? scope.getName() : null;
     }
 
 }

@@ -28,6 +28,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import org.objectweb.asm.tree.ClassNode;
+import org.spongepowered.asm.service.IMixinScope;
 import org.spongepowered.asm.service.MixinScope;
 
 /**
@@ -60,13 +61,13 @@ class MixinCoprocessorPassthrough extends MixinCoprocessor {
         this.registerLoadable(null, className);
     }
 
-    void registerLoadable(Object scope, String className) {
+    void registerLoadable(IMixinScope scope, String className) {
         this.loadable.add(new ScopeKey(scope, className));
     }
     
     @Override
     ProcessResult process(String className, ClassNode classNode) {
-        Object scope = MixinScope.get();
+        IMixinScope scope = MixinScope.get();
         return ScopeKey.containsScoped(this.loadable, scope, className) ? ProcessResult.PASSTHROUGH_NONE : ProcessResult.NONE;
     }
 

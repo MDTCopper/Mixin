@@ -26,6 +26,7 @@ package org.spongepowered.asm.service;
 
 import java.io.IOException;
 
+import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
 
 /**
@@ -80,15 +81,15 @@ public interface IClassBytecodeProvider {
         /**
          * Opaque defining scope/container handle, or {@code null} for a flat classpath
          */
-        public final Object scope;
+        public final IMixinScope scope;
 
         /**
          * Create a scoped class node pairing a class node with its defining scope.
          *
          * @param node resolved ASM class node
-         * @param scope opaque defining scope handle, or {@code null}
+         * @param scope defining scope, or {@code null}
          */
-        public ScopedClassNode(ClassNode node, Object scope) {
+        public ScopedClassNode(ClassNode node, IMixinScope scope) {
             this.node = node;
             this.scope = scope;
         }
@@ -98,6 +99,9 @@ public interface IClassBytecodeProvider {
      * Retrieve a class node resolved from the given defining scope ({@code null} defers to the
      * active/root scope), together with the actual scope/container that owns the resolved class.
      *
+     * <p>When a non-null {@link IMixinScope} is available, this default implementation resolves
+     * raw bytecode via {@link IMixinScope#resolveBytecode(String)} and parses it with ASM.</p>
+     *
      * @param name class name
      * @param fromScope defining scope to resolve from, or {@code null} to defer to the active/root scope
      * @param runTransformers whether to run class transformers
@@ -106,8 +110,21 @@ public interface IClassBytecodeProvider {
      * @throws ClassNotFoundException if the class cannot be found
      * @throws IOException if reading the class bytecode fails
      */
-    default ScopedClassNode getScopedClassNode(String name, Object fromScope, boolean runTransformers, int readerFlags)
+    default ScopedClassNode getScopedClassNode(String name, IMixinScope fromScope, boolean runTransformers, int readerFlags)
             throws ClassNotFoundException, IOException {
+        IMixinScope scope = fromScope != null ? fromScope : MixinScope.get();
+        if (scope != null) {
+            String normalized = name.startsWith("/") ? name.substring(1) : name;
+            normalized = normalized.replace('/', '.');
+            IMixinScope.ScopedBytecode resolved = scope.resolveBytecode(normalized);
+            if (resolved == null || resolved.bytecode == null) {
+                throw new ClassNotFoundException(name);
+            }
+            ClassReader reader = new ClassReader(resolved.bytecode);
+            ClassNode node = new ClassNode();
+            reader.accept(node, readerFlags);
+            return new ScopedClassNode(node, resolved.scope);
+        }
         return new ScopedClassNode(this.getClassNode(name, runTransformers, readerFlags), null);
     }
 

@@ -36,6 +36,7 @@ import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.ClassNode;
+import org.spongepowered.asm.service.IMixinScope;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.service.ServiceNotAvailableError;
@@ -52,10 +53,10 @@ class MixinAgentClassLoader extends ClassLoader {
      * Kept separate from {@code ScopeKey} because the agent source set targets Java 6.
      */
     static final class TargetKey {
-        final Object scope;
+        final IMixinScope scope;
         final String name;
 
-        TargetKey(Object scope, String name) {
+        TargetKey(IMixinScope scope, String name) {
             this.scope = scope;
             this.name = name;
         }
@@ -86,11 +87,11 @@ class MixinAgentClassLoader extends ClassLoader {
      * Stored original bytecode entry for a target class in a specific scope.
      */
     static final class TargetEntry {
-        final Object scope;
+        final IMixinScope scope;
         final String name;
         final byte[] bytecode;
 
-        TargetEntry(Object scope, String name, byte[] bytecode) {
+        TargetEntry(IMixinScope scope, String name, byte[] bytecode) {
             this.scope = scope;
             this.name = name;
             this.bytecode = bytecode;
@@ -149,7 +150,7 @@ class MixinAgentClassLoader extends ClassLoader {
      * @param name Name of the target class
      * @param classNode ASM tree node of the target class
      */
-    void addTargetClass(Object scope, String name, ClassNode classNode) {
+    void addTargetClass(IMixinScope scope, String name, ClassNode classNode) {
         synchronized (this.targets) {
             TargetKey key = new TargetKey(scope, name);
             if (this.targets.containsKey(key)) {
@@ -174,7 +175,7 @@ class MixinAgentClassLoader extends ClassLoader {
      * @param name Name of the target class
      * @param bytecode Updated un-mixed target bytecode
      */
-    void updateTargetClass(Object scope, String name, byte[] bytecode) {
+    void updateTargetClass(IMixinScope scope, String name, byte[] bytecode) {
         synchronized (this.targets) {
             TargetKey key = new TargetKey(scope, name);
             if (this.targets.containsKey(key)) {

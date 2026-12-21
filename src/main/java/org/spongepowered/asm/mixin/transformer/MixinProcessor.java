@@ -58,6 +58,7 @@ import org.spongepowered.asm.mixin.transformer.throwables.IllegalClassLoadError;
 import org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException;
 import org.spongepowered.asm.mixin.transformer.throwables.MixinTransformerError;
 import org.spongepowered.asm.mixin.transformer.throwables.ReEntrantTransformerError;
+import org.spongepowered.asm.service.IMixinScope;
 import org.spongepowered.asm.service.MixinScope;
 import org.spongepowered.asm.service.IMixinAuditTrail;
 import org.spongepowered.asm.service.IMixinService;
@@ -244,14 +245,14 @@ class MixinProcessor {
      */
     public void audit(MixinEnvironment environment) {
         ILogger auditLogger = MixinService.getService().getLogger("mixin.audit");
-        Object activeScope = MixinScope.get();
+        IMixinScope activeScope = MixinScope.get();
 
         for (MixinConfig config : this.configs) {
             if (activeScope != null && !config.matchesScope(activeScope)) {
                 continue;
             }
             Set<String> unhandled = new HashSet<String>(config.getUnhandledTargets());
-            Object prevScope = MixinScope.push(config.getTargetScope());
+            IMixinScope prevScope = MixinScope.push(config.getTargetScope());
             try {
                 for (String target : unhandled) {
                     try {
@@ -289,7 +290,7 @@ class MixinProcessor {
         boolean locked = this.lock.push().check();
         Section mixinTimer = this.profiler.begin("mixin");
 
-        Object currentScope = MixinScope.get();
+        IMixinScope currentScope = MixinScope.get();
 
         if (locked) {
             for (MixinConfig config : this.pendingConfigs) {
@@ -456,13 +457,13 @@ class MixinProcessor {
         if (this.lock.getDepth() > 0) {
             throw new MixinApplyError("Cannot reload mixin if re-entrant lock entered");
         }
-        Object activeScope = MixinScope.get();
+        IMixinScope activeScope = MixinScope.get();
         List<String> targets = new ArrayList<String>();
         for (MixinConfig config : this.configs) {
             if (activeScope != null && !config.matchesScope(activeScope)) {
                 continue;
             }
-            Object prevScope = MixinScope.push(config.getTargetScope());
+            IMixinScope prevScope = MixinScope.push(config.getTargetScope());
             try {
                 targets.addAll(config.reloadMixin(mixinClass, classNode));
             } finally {
@@ -536,7 +537,7 @@ class MixinProcessor {
                     if (config.select(environment)) {
                         iter.remove();
                         MixinProcessor.logger.log(this.verboseLoggingLevel, "Selecting config {}", config);
-                        Object prevScope = MixinScope.push(config.getTargetScope());
+                        IMixinScope prevScope = MixinScope.push(config.getTargetScope());
                         try {
                             config.onSelect();
                         } finally {
@@ -580,7 +581,7 @@ class MixinProcessor {
         }
         
         for (MixinConfig config : this.pendingConfigs) {
-            Object prevScope = MixinScope.push(config.getTargetScope());
+            IMixinScope prevScope = MixinScope.push(config.getTargetScope());
             try {
                 MixinProcessor.logger.log(this.verboseLoggingLevel, "Preparing {} ({})", config, config.getDeclaredMixinCount());
                 config.prepare(extensions);
@@ -608,7 +609,7 @@ class MixinProcessor {
                 }
             }
             
-            Object prevScope = MixinScope.push(config.getTargetScope());
+            IMixinScope prevScope = MixinScope.push(config.getTargetScope());
             try {
                 plugin.acceptTargets(config.getTargetsSet(), Collections.<String>unmodifiableSet(otherTargets));
             } finally {
@@ -617,7 +618,7 @@ class MixinProcessor {
         }
 
         for (MixinConfig config : this.pendingConfigs) {
-            Object prevScope = MixinScope.push(config.getTargetScope());
+            IMixinScope prevScope = MixinScope.push(config.getTargetScope());
             try {
                 config.postInitialise(this.extensions);
             } catch (InvalidMixinException ex) {
