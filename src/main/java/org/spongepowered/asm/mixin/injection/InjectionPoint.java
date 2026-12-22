@@ -834,7 +834,7 @@ public abstract class InjectionPoint {
         if (ipClass == null) {
             if (type.matches("^([A-Za-z_][A-Za-z0-9_]*[\\.\\$])+[A-Za-z_][A-Za-z0-9_]*$")) {
                 try {
-                    ipClass = (Class<? extends InjectionPoint>)MixinService.getService().getClassProvider().findClass(type);
+                    ipClass = (Class<? extends InjectionPoint>)MixinService.getService().getClassProvider().findPluginClass(type, false);
                     InjectionPoint.types.put(type, ipClass);
                 } catch (Exception ex) {
                     throw new InvalidInjectionException(context, data + " could not be loaded or is not a valid InjectionPoint", ex);

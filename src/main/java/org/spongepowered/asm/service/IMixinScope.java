@@ -100,4 +100,16 @@ public interface IMixinScope {
         return null;
     }
 
+    /**
+     * Loads a Mixin plugin or helper class (such as {@code IMixinConfigPlugin}, custom
+     * {@code InjectionPoint}, {@code IMixinErrorHandler}, or config extension) in an isolated
+     * non-mixin classloader without triggering Mixin transformations or target container loading.
+     *
+     * @param name dot-separated class name
+     * @return loaded class, or {@code null} if not found
+     */
+    public default Class<?> findPluginClass(String name) {
+        return this.findClass(name);
+    }
+
 }

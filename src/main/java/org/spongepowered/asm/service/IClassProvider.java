@@ -67,4 +67,19 @@ public interface IClassProvider {
      */
     public abstract Class<?> findAgentClass(String name, boolean initialize) throws ClassNotFoundException;
 
+    /**
+     * Marshal a call to load a Mixin plugin or helper class (such as
+     * {@code IMixinConfigPlugin}, custom {@code InjectionPoint},
+     * {@code IMixinErrorHandler}, or config extension) without loading
+     * mixin-transformed target classes.
+     *
+     * @param name class name
+     * @param initialize init flag
+     * @return loaded class
+     * @throws ClassNotFoundException if the class was not found
+     */
+    public default Class<?> findPluginClass(String name, boolean initialize) throws ClassNotFoundException {
+        return this.findClass(name, initialize);
+    }
+
 }

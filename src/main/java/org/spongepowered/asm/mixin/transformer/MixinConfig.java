@@ -587,7 +587,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
     private Class<?> findExtensionClass(String className, Class<?> superType, String extensionType) {
         Class<?> extensionClass = null;
         try {
-            extensionClass = this.service.getClassProvider().findClass(className, true);
+            extensionClass = this.service.getClassProvider().findPluginClass(className, true);
         } catch (ClassNotFoundException cnfe) {
             this.logger.error("Unable to register {} {} for {}, the specified class was not found", extensionType, className, this, cnfe);
             return null;
