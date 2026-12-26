@@ -49,7 +49,6 @@ import org.spongepowered.asm.mixin.injection.InjectionPoint;
 import org.spongepowered.asm.mixin.injection.selectors.ITargetSelectorDynamic;
 import org.spongepowered.asm.mixin.injection.selectors.TargetSelector;
 import org.spongepowered.asm.mixin.refmap.IReferenceMapper;
-import org.spongepowered.asm.mixin.refmap.ReferenceMapper;
 import org.spongepowered.asm.mixin.transformer.ext.Extensions;
 import org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException;
 import org.spongepowered.asm.service.IMixinScope;
@@ -587,7 +586,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
     private Class<?> findExtensionClass(String className, Class<?> superType, String extensionType) {
         Class<?> extensionClass = null;
         try {
-            extensionClass = this.service.getClassProvider().findPluginClass(className, true);
+            extensionClass = this.service.getClassProvider().findPluginClass(className, this.targetScope, true);
         } catch (ClassNotFoundException cnfe) {
             this.logger.error("Unable to register {} {} for {}, the specified class was not found", extensionType, className, this, cnfe);
             return null;
@@ -1008,10 +1007,10 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
 
     /**
      * Get the reference remapper for injectors (legacy refmaps removed; always
-     * returns {@link ReferenceMapper#DEFAULT_MAPPER}).
+     * returns {@link IReferenceMapper#DEFAULT}).
      */
     public IReferenceMapper getReferenceMapper() {
-        return ReferenceMapper.DEFAULT_MAPPER;
+        return IReferenceMapper.DEFAULT;
     }
     
     String remapClassName(String className, String reference) {

@@ -78,8 +78,8 @@ import org.spongepowered.tools.obfuscation.struct.InjectorRemap;
 import org.spongepowered.tools.obfuscation.validation.ParentValidator;
 import org.spongepowered.tools.obfuscation.validation.TargetValidator;
 
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableList.Builder;
+import java.util.Arrays;
+import java.util.Collections;
 
 /**
  * Mixin info manager, stores all of the mixin info during processing and also
@@ -160,10 +160,10 @@ final class AnnotatedMixins implements IMixinAnnotationProcessor, ITokenProvider
         this.obf = new ObfuscationManager(this);
         this.obf.init();
 
-        this.validators = ImmutableList.<IMixinValidator>of(
+        this.validators = Collections.unmodifiableList(Arrays.<IMixinValidator>asList(
             new ParentValidator(this),
             new TargetValidator(this)
-        );
+        ));
         
         this.initTokenCache(this.getOption(SupportedOptions.TOKENS));
     }
@@ -291,14 +291,14 @@ final class AnnotatedMixins implements IMixinAnnotationProcessor, ITokenProvider
     
     @Override
     public List<String> getOptions(String option) {
-        Builder<String> list = ImmutableList.<String>builder();
+        List<String> list = new ArrayList<String>();
         String value = this.getOption(option);
         if (value != null) {
             for (String part : value.split(",")) {
                 list.add(part);
             }
         }
-        return list.build();
+        return Collections.unmodifiableList(list);
     }
 
     public Properties getProperties() {

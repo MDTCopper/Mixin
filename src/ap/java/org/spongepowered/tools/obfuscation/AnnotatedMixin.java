@@ -41,7 +41,7 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.mixin.injection.selectors.ISelectorContext;
 import org.spongepowered.asm.mixin.injection.struct.SelectorAnnotationContext;
 import org.spongepowered.asm.mixin.refmap.IMixinContext;
-import org.spongepowered.asm.mixin.refmap.ReferenceMapper;
+import org.spongepowered.asm.mixin.refmap.IReferenceMapper;
 import org.spongepowered.asm.mixin.transformer.ext.Extensions;
 import org.spongepowered.asm.util.asm.IAnnotatedElement;
 import org.spongepowered.asm.util.asm.IAnnotationHandle;
@@ -65,7 +65,7 @@ import org.spongepowered.tools.obfuscation.mirror.TypeHandle;
 import org.spongepowered.tools.obfuscation.mirror.TypeUtils;
 import org.spongepowered.tools.obfuscation.struct.InjectorRemap;
 
-import com.google.common.base.Strings;
+import org.spongepowered.asm.util.Strings;
 
 /**
  * Information about a mixin stored during processing
@@ -459,7 +459,7 @@ class AnnotatedMixin implements IMixinContext, IAnnotatedElement {
     }
 
     @Override
-    public ReferenceMapper getReferenceMapper() {
+    public IReferenceMapper getReferenceMapper() {
         return null;
     }
     

@@ -30,9 +30,46 @@ package org.spongepowered.asm.mixin.refmap;
 public interface IReferenceMapper {
 
     /**
-     * Get whether this mapper is defaulted. Use this flag rather than reference
-     * comparison to {@link ReferenceMapper#DEFAULT_MAPPER} because of
-     * classloader shenanigans
+     * Default no-op reference mapper returning references unchanged.
+     */
+    public static final IReferenceMapper DEFAULT = new IReferenceMapper() {
+        @Override
+        public boolean isDefault() {
+            return true;
+        }
+
+        @Override
+        public String getResourceName() {
+            return "<default>";
+        }
+
+        @Override
+        public String getStatus() {
+            return "No refMap loaded.";
+        }
+
+        @Override
+        public String getContext() {
+            return null;
+        }
+
+        @Override
+        public void setContext(String context) {
+        }
+
+        @Override
+        public String remap(String className, String reference) {
+            return reference;
+        }
+
+        @Override
+        public String remapWithContext(String context, String className, String reference) {
+            return reference;
+        }
+    };
+
+    /**
+     * Get whether this mapper is defaulted.
      * 
      * @return true if this mapper is a defaulted mapper
      */

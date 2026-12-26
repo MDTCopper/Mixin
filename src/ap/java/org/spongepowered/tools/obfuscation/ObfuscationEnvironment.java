@@ -35,8 +35,6 @@ import javax.tools.Diagnostic.Kind;
 import org.spongepowered.asm.mixin.injection.selectors.ITargetSelectorRemappable;
 import org.spongepowered.asm.obfuscation.mapping.common.MappingField;
 import org.spongepowered.asm.obfuscation.mapping.common.MappingMethod;
-import org.spongepowered.asm.util.ObfuscationUtil;
-import org.spongepowered.asm.util.ObfuscationUtil.IClassRemapper;
 import org.spongepowered.tools.obfuscation.mapping.IMappingConsumer;
 import org.spongepowered.tools.obfuscation.mapping.IMappingProvider;
 import org.spongepowered.tools.obfuscation.mapping.IMappingWriter;
@@ -59,9 +57,8 @@ public abstract class ObfuscationEnvironment implements IObfuscationEnvironment 
     /**
      * Remapping proxy for remapping descriptors
      */
-    final class RemapperProxy implements IClassRemapper {
+    final class RemapperProxy {
 
-        @Override
         public String map(String typeName) {
             if (ObfuscationEnvironment.this.mappingProvider == null) {
                 return null;
@@ -69,7 +66,6 @@ public abstract class ObfuscationEnvironment implements IObfuscationEnvironment 
             return ObfuscationEnvironment.this.mappingProvider.getClassMapping(typeName);
         }
 
-        @Override
         public String unmap(String typeName) {
             if (ObfuscationEnvironment.this.mappingProvider == null) {
                 return null;
@@ -243,7 +239,7 @@ public abstract class ObfuscationEnvironment implements IObfuscationEnvironment 
             if (remapped) {
                 return mapping.move(remappedOwner);
             }
-            String desc = ObfuscationUtil.mapDescriptor(mapping.getDesc(), this.remapper);
+            String desc = ObfuscationEnvironment.mapDescriptor(mapping.getDesc(), this.remapper);
             return new MappingMethod(remappedOwner, mapping.getSimpleName(), desc);
         }
         return null;
@@ -270,7 +266,7 @@ public abstract class ObfuscationEnvironment implements IObfuscationEnvironment 
         
         String desc = method.getDesc();
         if (desc != null) {
-            String newDesc = ObfuscationUtil.mapDescriptor(method.getDesc(), this.remapper);
+            String newDesc = ObfuscationEnvironment.mapDescriptor(method.getDesc(), this.remapper);
             if (!newDesc.equals(method.getDesc())) {
                 desc = newDesc;
                 transformed = true;
@@ -289,7 +285,30 @@ public abstract class ObfuscationEnvironment implements IObfuscationEnvironment 
      */
     @Override
     public String remapDescriptor(String desc) {
-        return ObfuscationUtil.mapDescriptor(desc, this.remapper);
+        return ObfuscationEnvironment.mapDescriptor(desc, this.remapper);
+    }
+
+    private static String mapDescriptor(String desc, RemapperProxy remapper) {
+        StringBuilder sb = new StringBuilder();
+        StringBuilder token = null;
+        for (int pos = 0; pos < desc.length(); pos++) {
+            char c = desc.charAt(pos);
+            if (token != null) {
+                if (c == ';') {
+                    String name = token.toString();
+                    String mapped = remapper.map(name);
+                    sb.append('L').append(mapped != null ? mapped : name).append(';');
+                    token = null;
+                } else {
+                    token.append(c);
+                }
+            } else if (c == 'L') {
+                token = new StringBuilder();
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
     }
     
     /**

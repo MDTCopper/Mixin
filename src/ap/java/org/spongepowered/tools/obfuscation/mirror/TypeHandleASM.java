@@ -51,8 +51,8 @@ import org.spongepowered.asm.util.asm.IAnnotationHandle;
 import org.spongepowered.tools.obfuscation.interfaces.IMixinAnnotationProcessor;
 import org.spongepowered.tools.obfuscation.interfaces.ITypeHandleProvider;
 
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableList.Builder;
+import java.util.ArrayList;
+import java.util.Collections;
 
 /**
  * The specs of JSR 269 mean that mirror will only give us things visible down
@@ -151,14 +151,14 @@ public class TypeHandleASM extends TypeHandle {
      */
     @Override
     public List<TypeHandle> getInterfaces() {
-        Builder<TypeHandle> list = ImmutableList.<TypeHandle>builder();
+        List<TypeHandle> list = new ArrayList<TypeHandle>();
         for (String ifaceName : this.classNode.interfaces) {
             TypeHandle iface = this.typeProvider.getTypeHandle(ifaceName);
             if (iface != null) {
                 list.add(iface);
             }
         }
-        return list.build();
+        return Collections.unmodifiableList(list);
     }
     
     /* (non-Javadoc)
@@ -166,13 +166,13 @@ public class TypeHandleASM extends TypeHandle {
      */
     @Override
     public List<MethodHandle> getMethods() {
-        Builder<MethodHandle> methods = ImmutableList.<MethodHandle>builder();
+        List<MethodHandle> methods = new ArrayList<MethodHandle>();
         for (MethodNode method : this.classNode.methods) {
             if (!method.name.startsWith("<") && (method.access & Opcodes.ACC_SYNTHETIC) == 0) {
                 methods.add(new MethodHandleASM(this, method));
             }
         }
-        return methods.build();
+        return Collections.unmodifiableList(methods);
     }
 
     /* (non-Javadoc)

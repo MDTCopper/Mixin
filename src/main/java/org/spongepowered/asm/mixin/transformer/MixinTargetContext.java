@@ -65,7 +65,6 @@ import org.spongepowered.asm.mixin.transformer.struct.Initialiser;
 import org.spongepowered.asm.mixin.transformer.struct.InsnRange;
 import org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException;
 import org.spongepowered.asm.mixin.transformer.throwables.MixinTransformerError;
-import org.spongepowered.asm.obfuscation.RemapperChain;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.Annotations;
 import org.spongepowered.asm.util.Bytecode;
@@ -1079,16 +1078,7 @@ public class MixinTargetContext extends ClassContext implements IMixinContext {
     }
 
     MethodNode findRemappedMethod(MethodNode method) {
-        RemapperChain remapperChain = this.getEnvironment().getRemappers();
-        String remappedName = remapperChain.mapMethodName(this.getTarget().getClassRef(), method.name, method.desc);
-        if (remappedName.equals(method.name)) {
-            return null;
-        }
-
-        Deque<String> aliases = new LinkedList<String>();
-        aliases.add(remappedName);
-        
-        return this.getTarget().findAliasedMethod(aliases, method.desc);
+        return null;
     }
     
     FieldNode findField(FieldNode field, AnnotationNode shadow) {
@@ -1105,15 +1095,7 @@ public class MixinTargetContext extends ClassContext implements IMixinContext {
     }
 
     FieldNode findRemappedField(FieldNode field) {
-        RemapperChain remapperChain = this.getEnvironment().getRemappers();
-        String remappedName = remapperChain.mapFieldName(this.getTarget().getClassRef(), field.name, field.desc);
-        if (remappedName.equals(field.name)) {
-            return null;
-        }
-      
-        Deque<String> aliases = new LinkedList<String>();
-        aliases.add(remappedName);
-        return this.getTarget().findAliasedField( aliases, field.desc);
+        return null;
     }
 
     /**

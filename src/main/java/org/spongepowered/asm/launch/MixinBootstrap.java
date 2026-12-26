@@ -29,7 +29,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.spongepowered.asm.logging.ILogger;
-import org.spongepowered.asm.launch.platform.CommandLineOptions;
 import org.spongepowered.asm.launch.platform.MixinPlatformManager;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.MixinEnvironment.Phase;
@@ -130,7 +129,7 @@ public abstract class MixinBootstrap {
             return;
         }
 
-        MixinBootstrap.doInit(CommandLineOptions.defaultArgs());
+        MixinBootstrap.doInit();
     }
 
     /**
@@ -155,7 +154,7 @@ public abstract class MixinBootstrap {
             if (initialPhase == Phase.DEFAULT) {
                 MixinBootstrap.logger.error("Initialising mixin subsystem after game pre-init phase! Some mixins may be skipped.");
                 MixinEnvironment.init(initialPhase);
-                MixinBootstrap.getPlatform().prepare(CommandLineOptions.defaultArgs());
+                MixinBootstrap.getPlatform().prepare();
                 MixinBootstrap.initState = false;
             } else {
                 MixinEnvironment.init(initialPhase);
@@ -169,15 +168,10 @@ public abstract class MixinBootstrap {
         return true;
     }
 
-    @Deprecated
-    static void doInit(List<String> args) {
-        MixinBootstrap.doInit(CommandLineOptions.ofArgs(args));
-    }
-    
     /**
      * Phase 2 of mixin initialisation, initialise the phases
      */
-    static void doInit(CommandLineOptions args) {
+    static void doInit() {
         if (!MixinBootstrap.initialised) {
             if (MixinBootstrap.isSubsystemRegistered()) {
                 MixinBootstrap.logger.warn("Multiple Mixin containers present, init suppressed for {}", MixinBootstrap.VERSION);
@@ -194,7 +188,7 @@ public abstract class MixinBootstrap {
 //        }
 
         if (MixinBootstrap.initState) {
-            MixinBootstrap.getPlatform().prepare(args);
+            MixinBootstrap.getPlatform().prepare();
             MixinService.getService().init();
         }
         if (MixinEnvironment.getCurrentEnvironment().getActiveTransformer() != null) {

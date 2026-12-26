@@ -26,7 +26,6 @@ package org.spongepowered.asm.service;
 
 import java.io.IOException;
 
-import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
 
 /**
@@ -96,14 +95,15 @@ public interface IClassBytecodeProvider {
     }
 
     /**
-     * Retrieve a class node resolved from the given defining scope ({@code null} defers to the
-     * active/root scope), together with the actual scope/container that owns the resolved class.
+     * Retrieve a class node resolved from the given defining scope, together with the
+     * actual scope/container that owns the resolved class.
      *
-     * <p>When a non-null {@link IMixinScope} is available, this default implementation resolves
-     * raw bytecode via {@link IMixinScope#resolveBytecode(String)} and parses it with ASM.</p>
+     * <p>The default implementation delegates directly to
+     * {@link #getClassNode(String, boolean, int)} without consulting any thread-local state.
+     * Multi-container service implementations should override this method.</p>
      *
      * @param name class name
-     * @param fromScope defining scope to resolve from, or {@code null} to defer to the active/root scope
+     * @param fromScope defining scope to resolve from, or {@code null} for flat classpath
      * @param runTransformers whether to run class transformers
      * @param readerFlags {@link org.objectweb.asm.ClassReader} flags
      * @return resolved class node paired with its owning scope
@@ -112,20 +112,7 @@ public interface IClassBytecodeProvider {
      */
     default ScopedClassNode getScopedClassNode(String name, IMixinScope fromScope, boolean runTransformers, int readerFlags)
             throws ClassNotFoundException, IOException {
-        IMixinScope scope = fromScope != null ? fromScope : MixinScope.get();
-        if (scope != null) {
-            String normalized = name.startsWith("/") ? name.substring(1) : name;
-            normalized = normalized.replace('/', '.');
-            IMixinScope.ScopedBytecode resolved = scope.resolveBytecode(normalized);
-            if (resolved == null || resolved.bytecode == null) {
-                throw new ClassNotFoundException(name);
-            }
-            ClassReader reader = new ClassReader(resolved.bytecode);
-            ClassNode node = new ClassNode();
-            reader.accept(node, readerFlags);
-            return new ScopedClassNode(node, resolved.scope);
-        }
-        return new ScopedClassNode(this.getClassNode(name, runTransformers, readerFlags), null);
+        return new ScopedClassNode(this.getClassNode(name, runTransformers, readerFlags), fromScope);
     }
 
 }

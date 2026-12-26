@@ -61,12 +61,7 @@ configurations {
 }
 
 sourceSets {
-    legacy {
-        ext.languageVersion = 8
-        ext.compatibility = '1.8'
-    }
     main {
-        compileClasspath += legacy.output
         ext.languageVersion = 8
         ext.compatibility = '1.8'
     }
@@ -78,53 +73,34 @@ sourceSets {
     agent {
         compileClasspath += main.output
         ext.languageVersion = 8
-        ext.compatibility = '1.6'
+        ext.compatibility = '1.8'
     }
 }
 
-// Because Mixin aims to support a variety of environments, we have to be able to run with older versions of GSON and Guava that lack official module
-// names. This means the same library may appear with multiple module names. We want to be able to link our module with either of these two at
-// runtime, without having to have two versions of the library on our compile-time module path. To do this, we generate empty "potemkin" jars with
-// *only* a module descriptor for the module we want to be able to compile against.
 potemkinModules {
     module 'com.google.gson'
 }
 
 // Project dependencies
 dependencies {
-    def guava = 'com.google.guava:guava:21.0' // from mc1.12 onwards
-    
+
     implementation 'com.google.code.gson:gson:2.2.4'
     bundle 'io.github.llamalad7:mixinextras-common:0.5.4'
-    if (Float.parseFloat(asmVersion.split("\\.")[0]) < 6) {
-        implementation "org.ow2.asm:asm-debug-all:$asmVersion"
-    }
     implementation "org.ow2.asm:asm-tree:$asmVersion"
     implementation "org.ow2.asm:asm-commons:$asmVersion"
     implementation "org.ow2.asm:asm-util:$asmVersion"
 
     // Annotation Processor
     apImplementation "org.ow2.asm:asm-tree:$asmVersion"
-    apImplementation guava
-    
-    // asm bridge
-    legacyImplementation "org.ow2.asm:asm-tree:$asmVersion"
 
     // Unit tests
     testImplementation 'junit:junit:4.13.2'
-    testImplementation sourceSets.legacy.output
 }
 
 eclipse {
     classpath {
         containers 'org.eclipse.buildship.core.gradleclasspathcontainer'
         file.whenMerged {
-            // Can't include old modlauncher because it causes issues with modules
-            entries.removeAll { it.kind == 'lib' && it.path =~ ~/modlauncher-$legacyModlauncherVersion/ }
-            entries.removeAll { it.kind == 'src' && it.path =~ ~/modlauncher4/ }
-            entries.removeAll { it.kind == 'lib' && it.path =~ ~/log4j.*beta9/ }
-            
-            // Mark everything else as a module
             entries.findAll { it.kind == "con" && it.path =~ /gradleclasspathcontainer$/ }.each {
                 it.entryAttributes['module'] = 'true'
             }
@@ -193,9 +169,6 @@ project.sourceSets.each { set -> {
     } 
     if (set.ext.has("compatibility")) {
         def compat = set.ext.compatibility
-        if (ciSystem == 'unknown' && compat == '1.6' && JavaVersion.current().compareTo(JavaVersion.VERSION_12) >= 0) {
-            compat = '1.8'
-        }
         project.tasks[set.compileJavaTaskName].sourceCompatibility = compat
         project.tasks[set.compileJavaTaskName].targetCompatibility = compat
     }

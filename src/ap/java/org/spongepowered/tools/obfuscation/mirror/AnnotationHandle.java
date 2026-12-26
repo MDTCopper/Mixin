@@ -41,7 +41,6 @@ import javax.lang.model.type.TypeMirror;
 import org.objectweb.asm.Type;
 import org.spongepowered.asm.util.asm.IAnnotationHandle;
 
-import com.google.common.collect.ImmutableList;
 
 /**
  * A wrapper for {@link AnnotationMirror} which provides a more convenient way
@@ -231,7 +230,7 @@ public final class AnnotationHandle implements IAnnotationHandle {
         
         // Fix for JDT, single values are just returned as a bare AnnotationMirror
         if (val instanceof AnnotationMirror) {
-            return ImmutableList.<IAnnotationHandle>of(AnnotationHandle.of((AnnotationMirror)val)); 
+            return Collections.<IAnnotationHandle>singletonList(AnnotationHandle.of((AnnotationMirror)val));
         }
         
         @SuppressWarnings("unchecked") List<AnnotationValue> list = (List<AnnotationValue>)val;

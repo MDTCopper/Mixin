@@ -121,20 +121,6 @@ public interface IMixinService {
     public abstract ITransformerProvider getTransformerProvider();
     
     /**
-     * Return the class tracker for this service. <b>This component is optional
-     * and is allowed to be <tt>null</tt> for services which do not support this
-     * functionality.</b>
-     */
-    public abstract IClassTracker getClassTracker();
-    
-    /**
-     * Return the audit trail for this service. <b>This component is optional
-     * and is allowed to be <tt>null</tt> for services which do not support this
-     * functionality.</b>
-     */
-    public abstract IMixinAuditTrail getAuditTrail();
-    
-    /**
      * Get additional platform agents for this service 
      */
     public abstract Collection<String> getPlatformAgents();

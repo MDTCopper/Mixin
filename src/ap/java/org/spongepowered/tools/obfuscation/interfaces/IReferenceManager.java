@@ -25,7 +25,7 @@
 package org.spongepowered.tools.obfuscation.interfaces;
 
 import org.spongepowered.asm.mixin.injection.selectors.ITargetSelectorRemappable;
-import org.spongepowered.asm.mixin.refmap.ReferenceMapper;
+import org.spongepowered.asm.mixin.refmap.IReferenceMapper;
 import org.spongepowered.asm.obfuscation.mapping.common.MappingField;
 import org.spongepowered.asm.obfuscation.mapping.common.MappingMethod;
 import org.spongepowered.tools.obfuscation.ObfuscationData;
@@ -62,7 +62,7 @@ public interface IReferenceManager {
     /**
      * Get the underlying reference mapper
      */
-    public abstract ReferenceMapper getMapper();
+    public abstract IReferenceMapper getMapper();
 
     /**
      * Adds a method mapping to the internal refmap

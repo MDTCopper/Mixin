@@ -25,8 +25,8 @@
 package org.spongepowered.asm.service;
 
 /**
- * Represents an isolated class/resource container scope for multi-container single-engine
- * Mixin operation.
+ * Pure identity token representing an isolated class/resource container scope for
+ * multi-container single-engine Mixin operation.
  *
  * <p>Implementations must provide consistent {@link #equals(Object)} and {@link #hashCode()}
  * so that {@link org.spongepowered.asm.mixin.transformer.ClassInfo} caches and coprocessor
@@ -35,81 +35,10 @@ package org.spongepowered.asm.service;
 public interface IMixinScope {
 
     /**
-     * Raw (untransformed) class bytecode paired with the owning {@link IMixinScope} that defines it.
-     */
-    public static final class ScopedBytecode {
-
-        /**
-         * Raw class bytecode
-         */
-        public final byte[] bytecode;
-
-        /**
-         * Defining scope that owns the resolved class, or {@code null} for a flat classpath
-         */
-        public final IMixinScope scope;
-
-        /**
-         * Create a scoped bytecode pair.
-         *
-         * @param bytecode raw class bytecode
-         * @param scope defining scope that owns the class, or {@code null}
-         */
-        public ScopedBytecode(byte[] bytecode, IMixinScope scope) {
-            this.bytecode = bytecode;
-            this.scope = scope;
-        }
-
-    }
-
-    /**
      * Returns a display/identifier name for this scope (for example a container id).
      *
      * @return scope name, or {@code null} if unnamed
      */
     public String getName();
-
-    /**
-     * Resolves raw (untransformed) bytecode for a class visible from this scope, paired with
-     * the owning scope that defines it. {@code name} uses dot-separated binary class name format.
-     *
-     * @param name dot-separated class name
-     * @return resolved bytecode and owning scope, or {@code null} if not found
-     */
-    public default ScopedBytecode resolveBytecode(String name) {
-        return null;
-    }
-
-    /**
-     * Loads a class visible from this scope (own classes or accessible dependencies).
-     *
-     * @param name dot-separated class name
-     * @return loaded class, or {@code null} if not found
-     */
-    public default Class<?> findClass(String name) {
-        return null;
-    }
-
-    /**
-     * Loads a class defined directly by this scope (without falling back to dependencies).
-     *
-     * @param name dot-separated class name
-     * @return loaded class, or {@code null} if not found
-     */
-    public default Class<?> findOwnClass(String name) {
-        return null;
-    }
-
-    /**
-     * Loads a Mixin plugin or helper class (such as {@code IMixinConfigPlugin}, custom
-     * {@code InjectionPoint}, {@code IMixinErrorHandler}, or config extension) in an isolated
-     * non-mixin classloader without triggering Mixin transformations or target container loading.
-     *
-     * @param name dot-separated class name
-     * @return loaded class, or {@code null} if not found
-     */
-    public default Class<?> findPluginClass(String name) {
-        return this.findClass(name);
-    }
 
 }

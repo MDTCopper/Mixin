@@ -67,12 +67,7 @@ public class MixinPlatformManager {
      */
     private final Map<IContainerHandle, MixinContainer> containers = new LinkedHashMap<IContainerHandle, MixinContainer>();
     
-    /**
-     * Connectors 
-     */
-    private final MixinConnectorManager connectors = new MixinConnectorManager();
 
-    
     /**
      * Container for this tweaker 
      */
@@ -156,17 +151,11 @@ public class MixinPlatformManager {
 
     /**
      * Prepare all containers in this platform
-     * 
-     * @param args command-line arguments from tweaker
      */
-    public final void prepare(CommandLineOptions args) {
+    public final void prepare() {
         this.prepared = true;
         for (MixinContainer container : this.containers.values()) {
             container.prepare();
-        }
-        
-        for (String config : args.getConfigs()) {
-            this.addConfig(config, null);
         }
     }
 
@@ -193,7 +182,6 @@ public class MixinPlatformManager {
             }
         }
         
-        this.connectors.inject();
     }
 
     /**
@@ -295,7 +283,7 @@ public class MixinPlatformManager {
      * @param connectorClass Name of the connector class to load
      */
     final void addConnector(String connectorClass) {
-        this.connectors.addConnector(connectorClass);
+        // MixinConnector support removed
     }
 
 }

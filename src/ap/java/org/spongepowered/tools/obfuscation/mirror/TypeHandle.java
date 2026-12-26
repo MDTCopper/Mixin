@@ -47,8 +47,6 @@ import org.spongepowered.asm.util.asm.IAnnotationHandle;
 import org.spongepowered.tools.obfuscation.interfaces.ITypeHandleProvider;
 import org.spongepowered.tools.obfuscation.mirror.mapping.MappingMethodResolvable;
 
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableList.Builder;
 
 /**
  * A wrapper for TypeElement which gives us a soft-failover mechanism when
@@ -235,11 +233,11 @@ public class TypeHandle {
             return Collections.<TypeHandle>emptyList();
         }
         
-        Builder<TypeHandle> list = ImmutableList.<TypeHandle>builder();
+        List<TypeHandle> list = new ArrayList<TypeHandle>();
         for (TypeMirror iface : this.getTargetElement().getInterfaces()) {
             list.add(typeProvider.getTypeHandle(iface));
         }
-        return list.build();
+        return Collections.unmodifiableList(list);
     }
     
     /**
@@ -493,7 +491,7 @@ public class TypeHandle {
             return Collections.<T>emptyList();
         }
         
-        Builder<T> list = ImmutableList.<T>builder();
+        List<T> list = new ArrayList<T>();
         for (Element elem : targetElement.getEnclosedElements()) {
             for (ElementKind ek : kind) {
                 if (elem.getKind() == ek) {
@@ -503,7 +501,7 @@ public class TypeHandle {
             }
         }
 
-        return list.build();
+        return Collections.unmodifiableList(list);
     }
 
     protected static List<? extends Element> getEnclosedElements(TypeElement targetElement) {

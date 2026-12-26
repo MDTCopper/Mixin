@@ -41,7 +41,7 @@ import java.util.Set;
 import org.spongepowered.tools.obfuscation.mirror.TypeHandle;
 import org.spongepowered.tools.obfuscation.mirror.TypeReference;
 
-import com.google.common.io.Files;
+import java.nio.file.Files;
 
 /**
  * Serialisable map of classes to their associated mixins, used so that we can
@@ -177,7 +177,7 @@ public final class TargetMap extends HashMap<TypeReference, Set<TypeReference>> 
             return;
         }
         
-        for (String line : Files.readLines(file, Charset.defaultCharset())) {
+        for (String line : Files.readAllLines(file.toPath(), Charset.defaultCharset())) {
             String[] parts = line.split("\t");
             if (parts.length == 2) {
                 this.addMixin(parts[1], parts[0]);

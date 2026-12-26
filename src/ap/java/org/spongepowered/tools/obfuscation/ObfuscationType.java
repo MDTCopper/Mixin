@@ -34,8 +34,8 @@ import org.spongepowered.tools.obfuscation.interfaces.IMixinAnnotationProcessor;
 import org.spongepowered.tools.obfuscation.interfaces.IOptionProvider;
 import org.spongepowered.tools.obfuscation.service.ObfuscationTypeDescriptor;
 
-import com.google.common.collect.ImmutableList;
-import com.google.common.collect.ImmutableList.Builder;
+import java.util.ArrayList;
+import java.util.Collections;
 
 /**
  * Obfuscation types supported by the annotation processor
@@ -127,7 +127,7 @@ public final class ObfuscationType {
      * Get the input file names specified for this obfuscation type
      */
     public List<String> getInputFileNames() {
-        Builder<String> builder = ImmutableList.<String>builder();
+        List<String> builder = new ArrayList<String>();
         
         String inputFile = this.options.getOption(this.descriptor.getInputFileOption());
         if (inputFile != null) {
@@ -141,7 +141,7 @@ public final class ObfuscationType {
             }
         }
         
-        return builder.build();
+        return Collections.unmodifiableList(builder);
     }
     
     /**

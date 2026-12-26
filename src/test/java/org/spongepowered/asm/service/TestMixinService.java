@@ -124,16 +124,6 @@ public class TestMixinService extends MixinServiceAbstract {
     }
 
     @Override
-    public IClassTracker getClassTracker() {
-        return null;
-    }
-
-    @Override
-    public IMixinAuditTrail getAuditTrail() {
-        return null;
-    }
-
-    @Override
     public Collection<String> getPlatformAgents() {
         return Collections.emptyList();
     }

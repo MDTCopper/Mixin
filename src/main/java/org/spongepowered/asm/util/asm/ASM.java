@@ -25,10 +25,8 @@
 package org.spongepowered.asm.util.asm;
 
 import java.lang.reflect.Field;
-import java.util.jar.Attributes;
 
 import org.objectweb.asm.Opcodes;
-import org.spongepowered.asm.launch.platform.MainAttributes;
 import org.spongepowered.asm.util.VersionNumber;
 
 /**
@@ -209,17 +207,9 @@ public final class ASM {
     }
 
     private static VersionNumber getPackageVersion(Class<?> clazz) {
-        String implVersion = clazz.getPackage().getImplementationVersion();
-        if (implVersion != null) {
-            return VersionNumber.parse(implVersion);
-        }
-        
-        try {
-            MainAttributes manifest = MainAttributes.of(clazz.getProtectionDomain().getCodeSource().getLocation().toURI());
-            return VersionNumber.parse(manifest.get(Attributes.Name.IMPLEMENTATION_VERSION));
-        } catch (Exception ex) {
-            return VersionNumber.NONE;
-        }
+        Package pkg = clazz.getPackage();
+        String implVersion = pkg != null ? pkg.getImplementationVersion() : null;
+        return implVersion != null ? VersionNumber.parse(implVersion) : VersionNumber.NONE;
     }
 
 }

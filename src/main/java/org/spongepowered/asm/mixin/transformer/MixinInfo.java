@@ -66,7 +66,6 @@ import org.spongepowered.asm.mixin.transformer.throwables.InvalidMixinException;
 import org.spongepowered.asm.mixin.transformer.throwables.MixinReloadException;
 import org.spongepowered.asm.mixin.transformer.throwables.MixinTargetAlreadyLoadedException;
 import org.spongepowered.asm.service.IClassBytecodeProvider;
-import org.spongepowered.asm.service.IClassTracker;
 import org.spongepowered.asm.service.IMixinScope;
 import org.spongepowered.asm.service.IMixinService;
 import org.spongepowered.asm.service.MixinService;
@@ -911,16 +910,6 @@ class MixinInfo implements Comparable<MixinInfo>, IMixinInfo {
             throw new InvalidMixinException(this, ex.getMessage(), ex);
         }
         
-        if (!this.type.isLoadable()) {
-            // Inject the mixin class name into the LaunchClassLoader's invalid
-            // classes set so that any classes referencing the mixin directly will
-            // cause the game to crash
-            IClassTracker tracker = this.service.getClassTracker();
-            if (tracker != null) {
-                tracker.registerInvalidClass(this.className);
-            }
-        }
-        
         // Read the class bytes and transform
         try {
             this.priority = this.readPriority(this.pendingState.getClassNode());
@@ -991,21 +980,12 @@ class MixinInfo implements Comparable<MixinInfo>, IMixinInfo {
             throw new InvalidMixinException(this, String.format("The mixin '%s' is missing an @Mixin annotation", this.className));
         }
         
-        IClassTracker tracker = this.service.getClassTracker();
         List<DeclaredTarget> declaredTargets = new ArrayList<DeclaredTarget>();
         for (Object target : this.readTargets(mixin)) {
             DeclaredTarget declaredTarget = DeclaredTarget.of(target, this);
             if (declaredTarget == null) {
                 continue;
             }
-            if (tracker != null && tracker.isClassLoaded(declaredTarget.name) && !this.isReloading()) {
-                String message = String.format("Critical problem: %s target %s was loaded too early.", this, declaredTarget.name);
-                if (this.parent.isRequired()) {
-                    throw new MixinTargetAlreadyLoadedException(this, message, declaredTarget.name);
-                }
-                this.logger.error(message);
-            }
-            
             if (this.shouldApplyMixin(ignorePlugin, declaredTarget.name)) {
                 declaredTargets.add(declaredTarget);
             }
@@ -1372,13 +1352,6 @@ class MixinInfo implements Comparable<MixinInfo>, IMixinInfo {
         ClassNode classNode = null;
 
         try {
-            IClassTracker tracker = this.service.getClassTracker();
-            if (tracker != null) {
-                String restrictions = tracker.getClassRestrictions(mixinClassName);
-                if (restrictions.length() > 0) {
-                    this.logger.error("Classloader restrictions [{}] encountered loading {}, name: {}", restrictions, this, mixinClassName);
-                }
-            }
             int readerFlags = this.parent.getEnvironment().getOption(Option.CLASSREADER_EXPAND_FRAMES) ? ClassReader.EXPAND_FRAMES : 0;
             IClassBytecodeProvider.ScopedClassNode scoped = this.service.getBytecodeProvider().getScopedClassNode(
                     mixinClassName, this.parent.getTargetScope(), true, readerFlags);

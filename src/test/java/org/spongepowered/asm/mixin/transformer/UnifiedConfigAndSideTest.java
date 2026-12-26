@@ -42,12 +42,10 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.spongepowered.asm.launch.MixinBootstrap;
 import org.spongepowered.asm.mixin.MixinEnvironment;
-import org.spongepowered.asm.mixin.refmap.ReferenceMapper;
-import org.spongepowered.asm.service.IMixinAuditTrail;
+import org.spongepowered.asm.mixin.refmap.IReferenceMapper;
 import org.spongepowered.asm.service.IMixinService;
 import org.spongepowered.asm.service.IClassBytecodeProvider;
 import org.spongepowered.asm.service.IClassProvider;
-import org.spongepowered.asm.service.IClassTracker;
 import org.spongepowered.asm.service.ITransformerProvider;
 import org.spongepowered.asm.service.MixinServiceAbstract;
 import org.spongepowered.asm.launch.platform.container.IContainerHandle;
@@ -102,16 +100,6 @@ public class UnifiedConfigAndSideTest {
 
             @Override
             public ITransformerProvider getTransformerProvider() {
-                return null;
-            }
-
-            @Override
-            public IClassTracker getClassTracker() {
-                return null;
-            }
-
-            @Override
-            public IMixinAuditTrail getAuditTrail() {
                 return null;
             }
 
@@ -182,7 +170,7 @@ public class UnifiedConfigAndSideTest {
         assertEquals(1000, config.getPriority());
         assertEquals(1000, config.getDefaultMixinPriority());
         assertFalse("shouldSetSourceFile legacy option removed", config.shouldSetSourceFile());
-        assertEquals(ReferenceMapper.DEFAULT_MAPPER, config.getReferenceMapper());
+        assertEquals(IReferenceMapper.DEFAULT, config.getReferenceMapper());
         assertEquals(Arrays.asList("com.example.mixins.FooMixin", "com.example.mixins.BarMixin"), config.getClasses());
         assertNotNull(config.getAccessConfig());
         assertTrue(config.getAccessConfig().targetsClass("com/example/Target"));

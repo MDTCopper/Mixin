@@ -141,7 +141,7 @@ public final class Mixins {
         String configName = entry.name != null && !entry.name.isEmpty()
                 ? entry.name
                 : targetName + "/" + sourceId;
-        IMixinConfigSource source = new IMixinConfigSource() {
+        IMixinConfigSource source = entry.configSource != null ? entry.configSource : new IMixinConfigSource() {
             @Override
             public String getId() {
                 return sourceId;

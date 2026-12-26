@@ -31,8 +31,8 @@ import org.spongepowered.asm.obfuscation.mapping.common.MappingField;
 import org.spongepowered.asm.obfuscation.mapping.common.MappingMethod;
 import org.spongepowered.tools.obfuscation.mapping.IMappingProvider;
 
-import com.google.common.collect.BiMap;
-import com.google.common.collect.HashBiMap;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Base class for mapping providers
@@ -42,10 +42,10 @@ public abstract class MappingProvider implements IMappingProvider {
     protected final Messager messager;
     protected final Filer filer;
 
-    protected final BiMap<String, String> packageMap = HashBiMap.create();
-    protected final BiMap<String, String> classMap = HashBiMap.create();
-    protected final BiMap<MappingField, MappingField> fieldMap = HashBiMap.create();
-    protected final BiMap<MappingMethod, MappingMethod> methodMap = HashBiMap.create();
+    protected final Map<String, String> packageMap = new HashMap<String, String>();
+    protected final Map<String, String> classMap = new HashMap<String, String>();
+    protected final Map<MappingField, MappingField> fieldMap = new HashMap<MappingField, MappingField>();
+    protected final Map<MappingMethod, MappingMethod> methodMap = new HashMap<MappingMethod, MappingMethod>();
 
     public MappingProvider(Messager messager, Filer filer) {
         this.messager = messager;

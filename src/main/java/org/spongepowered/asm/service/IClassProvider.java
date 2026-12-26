@@ -59,6 +59,19 @@ public interface IClassProvider {
     public abstract Class<?> findClass(String name, boolean initialize) throws ClassNotFoundException;
 
     /**
+     * Marshal a call to load a regular class within an explicit {@link IMixinScope}.
+     *
+     * @param name class name
+     * @param scope explicit container scope, or {@code null}
+     * @param initialize init flag
+     * @return loaded class
+     * @throws ClassNotFoundException if the class was not found
+     */
+    public default Class<?> findClass(String name, IMixinScope scope, boolean initialize) throws ClassNotFoundException {
+        return this.findClass(name, initialize);
+    }
+
+    /**
      * Marshal a call to <tt>Class.forName</tt> for an agent class
      * 
      * @param name agent class name
@@ -70,8 +83,8 @@ public interface IClassProvider {
     /**
      * Marshal a call to load a Mixin plugin or helper class (such as
      * {@code IMixinConfigPlugin}, custom {@code InjectionPoint},
-     * {@code IMixinErrorHandler}, or config extension) without loading
-     * mixin-transformed target classes.
+     * {@code IMixinErrorHandler}, {@code IEnvironmentTokenProvider}, or config extension)
+     * without loading mixin-transformed target classes.
      *
      * @param name class name
      * @param initialize init flag
@@ -79,7 +92,20 @@ public interface IClassProvider {
      * @throws ClassNotFoundException if the class was not found
      */
     public default Class<?> findPluginClass(String name, boolean initialize) throws ClassNotFoundException {
-        return this.findClass(name, initialize);
+        return this.findPluginClass(name, null, initialize);
+    }
+
+    /**
+     * Marshal a call to load a Mixin plugin or helper class within an explicit {@link IMixinScope}.
+     *
+     * @param name class name
+     * @param scope explicit container scope, or {@code null}
+     * @param initialize init flag
+     * @return loaded class
+     * @throws ClassNotFoundException if the class was not found
+     */
+    public default Class<?> findPluginClass(String name, IMixinScope scope, boolean initialize) throws ClassNotFoundException {
+        return this.findClass(name, scope, initialize);
     }
 
 }

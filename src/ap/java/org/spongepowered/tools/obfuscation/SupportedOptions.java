@@ -29,8 +29,9 @@ import java.util.Set;
 import org.spongepowered.tools.obfuscation.interfaces.IMessagerEx;
 import org.spongepowered.tools.obfuscation.service.ObfuscationServices;
 
-import com.google.common.collect.ImmutableSet;
-import com.google.common.collect.ImmutableSet.Builder;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 
 /**
  * Supported options for the annotation processor. Not an enum mainly so that
@@ -58,8 +59,7 @@ public final class SupportedOptions {
      * Return all supported options
      */
     public static Set<String> getAllOptions() {
-        Builder<String> options = ImmutableSet.<String>builder();
-        options.add(
+        Set<String> options = new LinkedHashSet<String>(Arrays.asList(
             SupportedOptions.TOKENS,
             SupportedOptions.OUT_REFMAP_FILE,
             SupportedOptions.DISABLE_TARGET_VALIDATOR,
@@ -73,13 +73,13 @@ public final class SupportedOptions {
             SupportedOptions.QUIET,
             SupportedOptions.SHOW_MESSAGE_TYPES,
             SupportedOptions.DISABLE_INTERFACE_MIXINS
-        );
+        ));
         options.addAll(
             ObfuscationServices.getInstance().getSupportedOptions()
         );
         options.addAll(
             IMessagerEx.MessageType.getSupportedOptions()
         );
-        return options.build();
+        return Collections.unmodifiableSet(options);
     }
 }

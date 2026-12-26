@@ -41,7 +41,7 @@ import org.spongepowered.tools.obfuscation.ObfuscationType;
 import org.spongepowered.tools.obfuscation.SupportedOptions;
 import org.spongepowered.tools.obfuscation.interfaces.IMessagerEx.MessageType;
 
-import com.google.common.base.Joiner;
+import org.spongepowered.asm.util.Strings;
 
 import org.spongepowered.tools.obfuscation.interfaces.IMixinAnnotationProcessor;
 
@@ -135,7 +135,7 @@ public final class ObfuscationServices {
         if (supportedTypes.size() > 0) {
             StringBuilder sb = new StringBuilder("Supported obfuscation types:");
             for (Entry<String, Set<String>> supportedType : supportedTypes.entrySet()) {
-                sb.append(' ').append(supportedType.getKey()).append(" supports [").append(Joiner.on(',').join(supportedType.getValue())).append(']');
+                sb.append(' ').append(supportedType.getKey()).append(" supports [").append(Strings.join(',', supportedType.getValue())).append(']');
             }
             ap.printMessage(MessageType.INFO, sb.toString());
         }

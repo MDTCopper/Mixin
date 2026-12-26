@@ -30,7 +30,7 @@ import org.spongepowered.asm.obfuscation.mapping.common.MappingMethod;
 import org.spongepowered.asm.util.Bytecode.Visibility;
 import org.spongepowered.tools.obfuscation.mirror.mapping.MappingMethodResolvable;
 
-import com.google.common.base.Strings;
+import org.spongepowered.asm.util.Strings;
 
 /**
  * Retrieved from a {@link TypeHandle} when searching for methods

@@ -24,10 +24,12 @@
  */
 package org.spongepowered.asm.service;
 
+import org.spongepowered.asm.mixin.extensibility.IMixinConfigSource;
+
 /**
- * Pairs an in-memory mixin configuration JSON string with the {@link IMixinScope}
- * that provides it, allowing configurations to be registered directly without
- * synthetic resource URIs.
+ * Pairs an in-memory mixin configuration JSON string with its source scope and
+ * optional {@link IMixinConfigSource}, allowing configurations to be registered
+ * directly without synthetic resource URIs.
  */
 public final class MixinConfigEntry {
 
@@ -43,6 +45,12 @@ public final class MixinConfigEntry {
     public final IMixinScope source;
 
     /**
+     * Explicit {@link IMixinConfigSource} for this configuration (may be {@code null};
+     * if {@link #source} itself implements {@link IMixinConfigSource}, it is used directly)
+     */
+    public final IMixinConfigSource configSource;
+
+    /**
      * Raw mixin configuration JSON string
      */
     public final String config;
@@ -54,7 +62,7 @@ public final class MixinConfigEntry {
      * @param config raw mixin configuration JSON
      */
     public MixinConfigEntry(IMixinScope source, String config) {
-        this(null, source, config);
+        this(null, source, source instanceof IMixinConfigSource ? (IMixinConfigSource)source : null, config);
     }
 
     /**
@@ -65,8 +73,21 @@ public final class MixinConfigEntry {
      * @param config raw mixin configuration JSON
      */
     public MixinConfigEntry(String name, IMixinScope source, String config) {
+        this(name, source, source instanceof IMixinConfigSource ? (IMixinConfigSource)source : null, config);
+    }
+
+    /**
+     * Create a config entry with explicit name and {@link IMixinConfigSource}.
+     *
+     * @param name explicit config name, or {@code null} to auto-derive
+     * @param source source scope providing this config, or {@code null}
+     * @param configSource explicit config source, or {@code null}
+     * @param config raw mixin configuration JSON
+     */
+    public MixinConfigEntry(String name, IMixinScope source, IMixinConfigSource configSource, String config) {
         this.name = name;
         this.source = source;
+        this.configSource = configSource;
         this.config = config;
     }
 

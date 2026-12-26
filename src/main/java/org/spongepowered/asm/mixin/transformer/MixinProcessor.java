@@ -60,11 +60,8 @@ import org.spongepowered.asm.mixin.transformer.throwables.MixinTransformerError;
 import org.spongepowered.asm.mixin.transformer.throwables.ReEntrantTransformerError;
 import org.spongepowered.asm.service.IMixinScope;
 import org.spongepowered.asm.service.MixinScope;
-import org.spongepowered.asm.service.IMixinAuditTrail;
 import org.spongepowered.asm.service.IMixinService;
 import org.spongepowered.asm.service.MixinService;
-import org.spongepowered.asm.tweaker.AccessConfig;
-import org.spongepowered.asm.tweaker.ClassTweaker;
 import org.spongepowered.asm.util.Annotations;
 import org.spongepowered.asm.util.PrettyPrinter;
 import org.spongepowered.asm.util.ReEntranceLock;
@@ -196,11 +193,6 @@ class MixinProcessor {
     private final Profiler profiler;
     
     /**
-     * Audit trail (if available); 
-     */
-    private final IMixinAuditTrail auditTrail;
-
-    /**
      * Current environment 
      */
     private MixinEnvironment currentEnvironment;
@@ -233,9 +225,9 @@ class MixinProcessor {
         this.coprocessors.add(new MixinCoprocessorSyntheticInner());
         this.coprocessors.add(new MixinCoprocessorAccessor(this.sessionId));
         this.coprocessors.add(nestHostCoprocessor);
+        this.coprocessors.add(new MixinCoprocessorTweaker(this.configs));
         
         this.profiler = Profiler.getProfiler("mixin");
-        this.auditTrail = this.service.getAuditTrail();
     }
 
     /**
@@ -257,7 +249,7 @@ class MixinProcessor {
                 for (String target : unhandled) {
                     try {
                         auditLogger.info("Force-loading class {}", target);
-                        this.service.getClassProvider().findClass(target, true);
+                        this.service.getClassProvider().findClass(target, config.getTargetScope(), true);
                     } catch (ClassNotFoundException ex) {
                         auditLogger.error("Could not force-load " + target, ex);
                     }
@@ -322,9 +314,6 @@ class MixinProcessor {
                 for (MixinCoprocessor coprocessor : this.coprocessors) {
                     transformed |= coprocessor.postProcess(name, targetClassNode);
                 }
-                if (this.auditTrail != null) {
-                    this.auditTrail.onPostProcess(name);
-                }
                 this.extensions.export(environment, name, false, targetClassNode);
                 return transformed;
             }
@@ -349,19 +338,6 @@ class MixinProcessor {
                 }
                 
                 throw new IllegalClassLoadError(this.getInvalidClassError(name, targetClassNode, packageOwnedByConfig));
-            }
-
-            boolean tweakerModified = false;
-            for (MixinConfig config : this.configs) {
-                if (config.matchesScope(currentScope)) {
-                    AccessConfig accessConfig = config.getActiveAccessConfig();
-                    if (accessConfig != null && !accessConfig.isEmpty()) {
-                        tweakerModified |= ClassTweaker.transformClassNode(targetClassNode, accessConfig);
-                    }
-                }
-            }
-            if (tweakerModified) {
-                transformed = true;
             }
 
             SortedSet<MixinInfo> mixins = null;
@@ -410,9 +386,10 @@ class MixinProcessor {
                 }
             } else {
                 // No mixins, but still need to run postProcess stage of coprocessors
-                boolean postProcessed = this.coprocessors.postProcess(name, targetClassNode);
-                if (postProcessed || tweakerModified) {
+                if (this.coprocessors.postProcess(name, targetClassNode)) {
                     transformed = true;
+                }
+                if (transformed) {
                     this.extensions.export(environment, name, false, targetClassNode);
                 }
             }

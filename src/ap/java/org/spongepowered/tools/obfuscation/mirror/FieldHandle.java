@@ -30,7 +30,7 @@ import javax.lang.model.element.VariableElement;
 import org.spongepowered.asm.obfuscation.mapping.common.MappingField;
 import org.spongepowered.asm.util.Bytecode.Visibility;
 
-import com.google.common.base.Strings;
+import org.spongepowered.asm.util.Strings;
 
 /**
  * Retrieved from a {@link TypeHandle} when searching for fields

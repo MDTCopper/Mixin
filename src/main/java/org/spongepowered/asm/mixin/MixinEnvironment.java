@@ -45,7 +45,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.throwables.MixinException;
 import org.spongepowered.asm.mixin.transformer.IMixinTransformer;
-import org.spongepowered.asm.obfuscation.RemapperChain;
 import org.spongepowered.asm.service.IMixinService;
 import org.spongepowered.asm.service.ITransformer;
 import org.spongepowered.asm.service.ITransformerProvider;
@@ -1408,11 +1407,6 @@ public final class MixinEnvironment implements ITokenProvider {
     private final Map<String, Integer> internalTokens = new HashMap<String, Integer>();
     
     /**
-     * Remappers for this environment 
-     */
-    private final RemapperChain remappers = new RemapperChain();
-
-    /**
      * Detected side 
      */
     private Side side;
@@ -1559,7 +1553,7 @@ public final class MixinEnvironment implements ITokenProvider {
             try {
                 @SuppressWarnings("unchecked")
                 Class<? extends IEnvironmentTokenProvider> providerClass =
-                        (Class<? extends IEnvironmentTokenProvider>)this.service.getClassProvider().findClass(providerName, true);
+                        (Class<? extends IEnvironmentTokenProvider>)this.service.getClassProvider().findPluginClass(providerName, true);
                 IEnvironmentTokenProvider provider = providerClass.getDeclaredConstructor().newInstance();
                 this.registerTokenProvider(provider);
             } catch (Throwable th) {
@@ -1587,7 +1581,7 @@ public final class MixinEnvironment implements ITokenProvider {
             try {
                 @SuppressWarnings("unchecked")
                 Class<? extends IEnvironmentTokenProvider> providerClass =
-                        (Class<? extends IEnvironmentTokenProvider>)this.service.getClassProvider().findClass(providerName, true);
+                        (Class<? extends IEnvironmentTokenProvider>)this.service.getClassProvider().findPluginClass(providerName, true);
                 IEnvironmentTokenProvider provider = providerClass.getDeclaredConstructor().newInstance();
                 this.registerTokenProvider(ns, provider);
             } catch (Throwable th) {
@@ -1903,13 +1897,6 @@ public final class MixinEnvironment implements ITokenProvider {
             return overrideObfuscationType;
         }
         return this.obfuscationContext;
-    }
-    
-    /**
-     * Get the remapper chain for this environment
-     */
-    public RemapperChain getRemappers() {
-        return this.remappers;
     }
     
     /**

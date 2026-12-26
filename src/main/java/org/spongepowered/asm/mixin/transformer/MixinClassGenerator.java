@@ -31,7 +31,6 @@ import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.transformer.ext.Extensions;
 import org.spongepowered.asm.mixin.transformer.ext.IClassGenerator;
-import org.spongepowered.asm.service.IMixinAuditTrail;
 import org.spongepowered.asm.service.MixinService;
 import org.spongepowered.asm.util.perf.Profiler;
 import org.spongepowered.asm.util.perf.Profiler.Section;
@@ -57,17 +56,11 @@ public class MixinClassGenerator {
     private final Profiler profiler;
     
     /**
-     * Audit trail (if available); 
-     */
-    private final IMixinAuditTrail auditTrail;
-
-    /**
      * ctor 
      */
     MixinClassGenerator(MixinEnvironment environment, Extensions extensions) {
         this.extensions = extensions;
         this.profiler = Profiler.getProfiler("generator");
-        this.auditTrail = MixinService.getService().getAuditTrail();
     }
 
     synchronized boolean generateClass(MixinEnvironment environment, String name, ClassNode classNode) {
@@ -81,9 +74,6 @@ public class MixinClassGenerator {
             boolean success = generator.generate(name, classNode);
             genTimer.end();
             if (success) {
-                if (this.auditTrail != null) {
-                    this.auditTrail.onGenerate(name, generator.getName());
-                }
                 this.extensions.export(environment, name.replace('.', '/'), false, classNode);
                 return true;
             }

@@ -36,7 +36,7 @@ import javax.tools.StandardLocation;
 
 import org.spongepowered.asm.mixin.injection.selectors.ITargetSelectorRemappable;
 import org.spongepowered.asm.mixin.injection.struct.MemberInfo;
-import org.spongepowered.asm.mixin.refmap.ReferenceMapper;
+import org.spongepowered.asm.mixin.refmap.IReferenceMapper;
 import org.spongepowered.asm.obfuscation.mapping.common.MappingField;
 import org.spongepowered.asm.obfuscation.mapping.common.MappingMethod;
 import org.spongepowered.tools.obfuscation.interfaces.IMixinAnnotationProcessor;
@@ -90,7 +90,7 @@ public class ReferenceManager implements IReferenceManager {
     /**
      * Reference mapper for reference mapping 
      */
-    private final ReferenceMapper refMapper = new ReferenceMapper();
+
     
     private boolean allowConflicts;
     
@@ -123,28 +123,7 @@ public class ReferenceManager implements IReferenceManager {
      */
     @Override
     public void write() {
-        if (this.outRefMapFileName == null) {
-            return;
-        }
-        
-        PrintWriter writer = null;
-        
-        try {
-            writer = this.newWriter(this.outRefMapFileName, "refmap");
-            if (writer != null) {
-                this.refMapper.write(writer);
-            }
-        } catch (IOException ex) {
-            ex.printStackTrace();
-        } finally {
-            if (writer != null) {
-                try {
-                    writer.close();
-                } catch (Exception ex) {
-                    // oh well
-                }
-            }
-        }
+        // Legacy refmap generation removed.
     }
     
     /**
@@ -185,8 +164,8 @@ public class ReferenceManager implements IReferenceManager {
      *      #getReferenceMapper()
      */
     @Override
-    public ReferenceMapper getMapper() {
-        return this.refMapper;
+    public IReferenceMapper getMapper() {
+        return IReferenceMapper.DEFAULT;
     }
 
     /* (non-Javadoc)
@@ -256,13 +235,6 @@ public class ReferenceManager implements IReferenceManager {
     }
 
     protected void addMapping(ObfuscationType type, String className, String reference, String newReference) {
-        String oldReference = this.refMapper.addMapping(type.getKey(), className, reference, newReference);
-        if (type.isDefault()) {
-            this.refMapper.addMapping(null, className, reference, newReference);
-        }
-
-        if (!this.allowConflicts && oldReference != null && !oldReference.equals(newReference)) {
-            throw new ReferenceConflictException(oldReference, newReference);
-        }
+        // Legacy refmap generation removed.
     }
 }
