@@ -429,7 +429,7 @@ final class MixinConfig implements Comparable<MixinConfig>, IMixinConfig {
         this.service = service;
         this.name = name;
         this.source = source;
-        this.env = fallbackEnvironment;
+        this.env = fallbackEnvironment != null ? fallbackEnvironment : MixinEnvironment.getDefaultEnvironment();
 
         Options opts = this.options != null ? this.options : new Options();
         MixinOptions mixinOpts = opts.mixinOptions != null ? opts.mixinOptions : new MixinOptions();
